@@ -2,6 +2,8 @@
 
 namespace App\Modules\Agenda;
 
+use App\Models\AusenciaEmpleado;
+use App\Models\CierreEstudio;
 use App\Models\Empleado;
 use App\Models\HorarioEstudio;
 use App\Models\Servicio;
@@ -11,12 +13,11 @@ use Illuminate\Support\Collection;
 
 class Disponibilidad
 {
-    public function servicios(array $ids, bool $publicos = false): Collection
+    public function servicios(array $ids): Collection
     {
         $unicos = array_values(array_unique($ids));
         $s = Servicio::whereIn('id', $unicos)
             ->where('activo', true)
-            ->when($publicos, fn ($q) => $q->where('visible_al_publico', true))
             ->get();
         abort_unless($s->count() === count($unicos), 422, 'Servicios no disponibles.');
 
@@ -30,29 +31,28 @@ class Disponibilidad
         }
         $unicos = array_values(array_unique($ids));
         if ($e->relationLoaded('servicios')) {
-            $habilitados = $e->servicios
-                ->filter(fn ($s) => (bool) ($s->pivot->activo ?? false))
-                ->pluck('id');
+            $habilitados = $e->servicios->pluck('id');
 
             return collect($unicos)->diff($habilitados)->isEmpty();
         }
 
-        return $e->servicios()->wherePivot('activo', true)->whereIn('servicios.id', $unicos)->count() === count($unicos);
+        return $e->servicios()->whereIn('servicios.id', $unicos)->count() === count($unicos);
     }
 
     public function consultar(array $ids, CarbonImmutable $dia, int $duracion, ?int $empleado = null, ?int $excluirCita = null): array
     {
-        $empleados = Empleado::with(['usuario.roles', 'usuario.persona', 'jornada', 'servicios'])
+        $empleados = Empleado::with(['usuario.roles', 'usuario.persona', 'horarios', 'servicios'])
             ->when($empleado, fn ($q) => $q->where('id', $empleado))
             ->get();
         $estudio = HorarioEstudio::where('dia_semana', $dia->isoWeekday())->get();
+        $cierres = CierreEstudio::whereDate('fecha', $dia->format('Y-m-d'))->get();
 
         $datos = [];
         foreach ($empleados as $e) {
             if (! $this->habilitada($e, $ids)) {
                 continue;
             }
-            $libres = $this->intervalos($e, $dia, $duracion, null, $excluirCita, $estudio);
+            $libres = $this->intervalos($e, $dia, $duracion, null, $excluirCita, $estudio, $cierres);
             $datos[] = [
                 'id_empleado' => $e->id,
                 'nombre_completo' => $e->usuario->persona->nombre_completo,
@@ -76,12 +76,38 @@ class Disponibilidad
         ?int $excluirServicioCita = null,
         ?int $excluirCita = null,
         ?Collection $estudio = null,
+        ?Collection $cierres = null,
     ): array {
         $dia = $dia->startOfDay();
+        $finDia = $dia->addDay();
         $estudio ??= HorarioEstudio::where('dia_semana', $dia->isoWeekday())->get();
-        $jornadas = $e->relationLoaded('jornada')
-            ? $e->jornada->where('dia_semana', $dia->isoWeekday())
-            : $e->jornada()->where('dia_semana', $dia->isoWeekday())->get();
+        $cierres ??= CierreEstudio::whereDate('fecha', $dia->format('Y-m-d'))->get();
+        $horarios = $e->relationLoaded('horarios')
+            ? $e->horarios->where('dia_semana', $dia->isoWeekday())
+            : $e->horarios()->where('dia_semana', $dia->isoWeekday())->get();
+
+        $bloqueos = [];
+
+        foreach ($cierres as $cierre) {
+            if ($cierre->hora_inicio === null || $cierre->hora_fin === null) {
+                return [];
+            }
+            $bloqueos[] = [
+                $dia->setTimeFromTimeString($cierre->hora_inicio),
+                $dia->setTimeFromTimeString($cierre->hora_fin),
+            ];
+        }
+
+        $ausencias = AusenciaEmpleado::where('id_empleado', $e->id)
+            ->where('fecha_inicio', '<', $finDia)
+            ->where('fecha_fin', '>', $dia)
+            ->get();
+        foreach ($ausencias as $aus) {
+            $bloqueos[] = [
+                $aus->fecha_inicio->max($dia),
+                $aus->fecha_fin->min($finDia),
+            ];
+        }
 
         $ocupadas = ServicioCita::where('id_empleado', $e->id)
             ->whereIn('estado_servicio', ['pendiente', 'en_proceso', 'realizado'])
@@ -89,16 +115,17 @@ class Disponibilidad
             ->when($excluirCita, fn ($q) => $q->where('id_cita', '!=', $excluirCita))
             ->whereHas('cita', fn ($q) => $q->whereDate('fecha', $dia->format('Y-m-d'))->where('estado', 'confirmada'))
             ->orderBy('hora_inicio')
-            ->get()
-            ->map(function ($sc) use ($dia) {
-                $ini = $dia->setTimeFromTimeString($sc->hora_inicio);
+            ->get();
+        foreach ($ocupadas as $sc) {
+            $ini = $dia->setTimeFromTimeString($sc->hora_inicio);
+            $bloqueos[] = [$ini, $ini->addMinutes($sc->duracion_minutos)];
+        }
 
-                return [$ini, $ini->addMinutes($sc->duracion_minutos)];
-            });
+        usort($bloqueos, fn ($a, $b) => $a[0] <=> $b[0]);
 
         $intersecciones = [];
         foreach ($estudio as $h) {
-            foreach ($jornadas as $j) {
+            foreach ($horarios as $j) {
                 $inicio = $dia->setTimeFromTimeString(max($h->hora_inicio, $j->hora_inicio));
                 $fin = $dia->setTimeFromTimeString(min($h->hora_fin, $j->hora_fin));
                 if ($inicio < $fin) {
@@ -121,7 +148,7 @@ class Disponibilidad
         $ahora = CarbonImmutable::now();
         foreach ($tramos as [$inicio, $fin]) {
             $inicio = $inicio->max($ahora);
-            foreach ($ocupadas as [$ocuIni, $ocuFin]) {
+            foreach ($bloqueos as [$ocuIni, $ocuFin]) {
                 if ($ocuFin <= $inicio || $ocuIni >= $fin) {
                     continue;
                 }

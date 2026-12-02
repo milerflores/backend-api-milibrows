@@ -16,12 +16,20 @@ class ClienteMovilTest extends TestCase
 
     public function test_registro_y_login_movil_conservan_ficha_y_permiten_editar_solo_contacto(): void
     {
-        $persona = Persona::create(['dni' => '12345678', 'nombre' => 'Ana', 'apellido_paterno' => 'Pérez', 'telefono' => '111']);
-        $cliente = Cliente::create(['id_persona' => $persona->id, 'preferencias' => 'Conservar', 'activo' => true]);
-        $datos = [
+        $dniId = $this->idTipoDni();
+        $persona = Persona::create([
+            'id_tipo_documento' => $dniId,
+            'numero_documento' => '12345678',
             'nombre' => 'Ana',
             'apellido_paterno' => 'Pérez',
-            'dni' => '12345678',
+            'telefono' => '111',
+        ]);
+        $cliente = Cliente::create(['id_persona' => $persona->id]);
+        $datos = [
+            'id_tipo_documento' => $dniId,
+            'numero_documento' => '12345678',
+            'nombre' => 'Ana',
+            'apellido_paterno' => 'Pérez',
             'correo' => 'ana@example.test',
             'contrasena' => 'Segura12345',
             'contrasena_confirmacion' => 'Segura12345',
@@ -41,20 +49,18 @@ class ClienteMovilTest extends TestCase
             'apellido_paterno' => 'Actualizada',
             'telefono' => '987654321',
             'correo_contacto' => 'contacto@example.test',
-            'preferencias' => 'Horario tarde',
-            'dni' => '87654321',
+            'numero_documento' => '87654321',
             'correo' => 'otro@example.test',
             'roles' => ['administracion'],
         ])->assertOk()
             ->assertJsonPath('datos.persona.nombre_completo', 'Ana Actualizada')
             ->assertJsonPath('datos.persona.correo_contacto', 'contacto@example.test')
-            ->assertJsonPath('datos.persona.dni', '12345678')
+            ->assertJsonPath('datos.persona.numero_documento', '12345678')
             ->assertJsonPath('datos.correo', 'ana@example.test')
             ->assertJsonPath('datos.roles', ['cliente']);
 
-        $this->assertSame('Horario tarde', $cliente->fresh()->preferencias);
         $this->getJson('/api/v1/mi-perfil/historial')->assertOk()->assertJsonCount(0, 'datos');
-        $this->getJson('/api/v1/mi-perfil/fidelizacion')->assertOk()->assertJsonPath('datos.nivel.codigo', 'glow');
+        $this->getJson('/api/v1/mi-perfil/fidelizacion')->assertOk()->assertJsonPath('datos.nivel.nombre', 'Glow');
         $this->deleteJson('/api/v1/acceso/token-movil')->assertNoContent();
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/v1/mi-perfil')->assertUnauthorized();

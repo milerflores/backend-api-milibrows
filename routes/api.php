@@ -13,6 +13,7 @@ use Laravel\Sanctum\Http\Controllers\CsrfCookieController;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 Route::prefix('v1')->group(function () {
+    Route::get('tipos-documento', [Acceso::class, 'tiposDocumento']);
     Route::get('servicios', [Agenda::class, 'catalogo']);
     Route::get('servicios/{id}/imagen', [Agenda::class, 'imagen'])->whereNumber('id');
     Route::get('estilistas', [Agenda::class, 'estilistas']);
@@ -56,6 +57,9 @@ Route::prefix('v1')->group(function () {
             Route::put('configuracion/estudio', [Administracion::class, 'guardarConfiguracion']);
             Route::get('configuracion/horario-estudio', [Administracion::class, 'horario']);
             Route::put('configuracion/horario-estudio', [Administracion::class, 'guardarHorario']);
+            Route::get('configuracion/cierres-estudio', [Administracion::class, 'cierresEstudio']);
+            Route::post('configuracion/cierres-estudio', [Administracion::class, 'crearCierreEstudio']);
+            Route::delete('configuracion/cierres-estudio/{id}', [Administracion::class, 'eliminarCierreEstudio'])->whereNumber('id');
             Route::get('configuracion/notificaciones', [Administracion::class, 'notificaciones']);
             Route::put('configuracion/notificaciones', [Administracion::class, 'guardarNotificaciones']);
             Route::get('administracion/resumen', [Administracion::class, 'resumen']);
@@ -67,9 +71,13 @@ Route::prefix('v1')->group(function () {
             Route::delete('inventario/insumos/{id}', [Inventario::class, 'eliminarInsumo'])->whereNumber('id');
             Route::get('inventario/movimientos', [Inventario::class, 'movimientos']);
             Route::post('inventario/movimientos', [Inventario::class, 'mover']);
-            Route::post('inventario/asignaciones', [Inventario::class, 'asignar']);
+            Route::post('inventario/entregas', [Inventario::class, 'crearEntrega']);
+            Route::post('inventario/asignaciones/{idMovimiento}/devolver', [Inventario::class, 'devolver'])->whereNumber('idMovimiento');
+            Route::post('inventario/asignaciones/{idMovimiento}/marcar-perdido', [Inventario::class, 'marcarPerdido'])->whereNumber('idMovimiento');
             Route::get('fidelizacion/niveles', [Fidelizacion::class, 'niveles']);
-            Route::put('fidelizacion/niveles', [Fidelizacion::class, 'guardarNiveles']);
+            Route::post('fidelizacion/niveles', [Fidelizacion::class, 'crearNivel']);
+            Route::patch('fidelizacion/niveles/{id}', [Fidelizacion::class, 'actualizarNivel'])->whereNumber('id');
+            Route::delete('fidelizacion/niveles/{id}', [Fidelizacion::class, 'eliminarNivel'])->whereNumber('id');
             Route::post('fidelizacion/motivos-descuento', [Fidelizacion::class, 'guardarMotivoDescuento']);
             Route::patch('fidelizacion/motivos-descuento/{id}', [Fidelizacion::class, 'guardarMotivoDescuento'])->whereNumber('id');
             Route::get('fidelizacion/puntos', [Fidelizacion::class, 'movimientosPuntos']);
@@ -81,15 +89,18 @@ Route::prefix('v1')->group(function () {
             Route::delete('empleados/{id}', [Personal::class, 'eliminar'])->whereNumber('id');
             Route::patch('empleados/{id}/cuenta', [Personal::class, 'cuenta'])->whereNumber('id');
             Route::put('empleados/{id}/cuenta/contrasena', [Personal::class, 'contrasena'])->whereNumber('id');
-            foreach (['jornada', 'servicios'] as $accion) {
-                Route::put('empleados/{id}/'.$accion, [Personal::class, $accion])->whereNumber('id');
-            }
+            Route::put('empleados/{id}/horarios', [Personal::class, 'horarios'])->whereNumber('id');
+            Route::get('empleados/{id}/ausencias', [Personal::class, 'ausencias'])->whereNumber('id');
+            Route::post('empleados/{id}/ausencias', [Personal::class, 'crearAusencia'])->whereNumber('id');
+            Route::delete('empleados/{id}/ausencias/{idAusencia}', [Personal::class, 'eliminarAusencia'])->whereNumber(['id', 'idAusencia']);
+            Route::put('empleados/{id}/servicios', [Personal::class, 'servicios'])->whereNumber('id');
             Route::get('empleados/{id}/atenciones', [Personal::class, 'atenciones'])->whereNumber('id');
         });
 
         Route::middleware(['sesion.web', 'rol:administracion,estilista'])->group(function () {
+            Route::get('inventario/entregas', [Inventario::class, 'entregas']);
             Route::get('inventario/asignaciones', [Inventario::class, 'asignaciones']);
-            Route::post('inventario/asignaciones/{id}/agotar', [Inventario::class, 'agotar'])->whereNumber('id');
+            Route::post('inventario/asignaciones/{idMovimiento}/agotar', [Inventario::class, 'agotar'])->whereNumber('idMovimiento');
         });
 
         Route::get('citas', [Agenda::class, 'listar']);
@@ -105,6 +116,8 @@ Route::prefix('v1')->group(function () {
         }
         Route::patch('citas/{id}/servicios/{idServicioCita}', [Agenda::class, 'estadoServicio'])
             ->whereNumber(['id', 'idServicioCita'])->middleware('sesion.web');
+        Route::put('citas/{id}/servicios/{idServicioCita}/nota', [Agenda::class, 'guardarNotaServicio'])
+            ->whereNumber(['id', 'idServicioCita'])->middleware('sesion.web');
     });
 
     Route::middleware('web')->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)->prefix('acceso')->group(function () {
@@ -118,6 +131,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('confirmar', [Acceso::class, 'confirmar']);
                 Route::post('verificar', [Acceso::class, 'verificar']);
             });
+        Route::middleware(['auth:sanctum', 'habilitado', 'sesion.web', 'rol:administracion,recepcion,estilista', 'throttle:acceso'])
+            ->post('segundo-factor/codigos-respaldo', [Acceso::class, 'regenerarCodigos']);
     });
 
     Route::prefix('acceso')->middleware('throttle:acceso')->group(function () {
@@ -127,4 +142,5 @@ Route::prefix('v1')->group(function () {
         Route::post('token-movil', [Acceso::class, 'token']);
     });
     Route::delete('acceso/token-movil', [Acceso::class, 'revocar'])->middleware(['auth:sanctum', 'habilitado']);
+    Route::put('acceso/contrasena', [Acceso::class, 'cambiarContrasena'])->middleware(['auth:sanctum', 'habilitado', 'throttle:acceso']);
 });

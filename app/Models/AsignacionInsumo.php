@@ -8,7 +8,11 @@ class AsignacionInsumo extends Model
 {
     protected $table = 'asignaciones_insumos';
 
-    protected $guarded = ['id'];
+    protected $primaryKey = 'id_movimiento';
+
+    public $incrementing = false;
+
+    protected $guarded = [];
 
     protected $attributes = ['estado' => 'en_uso'];
 
@@ -17,24 +21,22 @@ class AsignacionInsumo extends Model
     protected function casts(): array
     {
         return [
-            'cantidad_entregada' => 'integer',
-            'fecha_entrega' => 'datetime',
-            'fecha_agotamiento' => 'datetime',
+            'fecha_cierre' => 'datetime',
         ];
     }
 
-    public function insumo()
+    public function movimientoSalida()
     {
-        return $this->belongsTo(Insumo::class, 'id_insumo');
+        return $this->belongsTo(MovimientoInventario::class, 'id_movimiento');
     }
 
-    public function empleado()
+    public function movimientoDevolucion()
     {
-        return $this->belongsTo(Empleado::class, 'id_empleado');
+        return $this->belongsTo(MovimientoInventario::class, 'id_movimiento_devolucion');
     }
 
-    public function movimiento()
+    public function entrega()
     {
-        return $this->hasOne(MovimientoInventario::class, 'id_asignacion');
+        return $this->belongsTo(EntregaInsumo::class, 'id_entrega');
     }
 }

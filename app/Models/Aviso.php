@@ -28,8 +28,8 @@ class Aviso extends Model
         return $this->belongsTo(Cita::class, 'id_cita');
     }
 
-    public function historial()
+    public function canal()
     {
-        return $this->belongsTo(HistorialCita::class, 'id_historial_cita');
+        return $this->belongsTo(CanalNotificacion::class, 'id_canal');
     }
 }

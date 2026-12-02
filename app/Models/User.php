@@ -3,17 +3,15 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable, TwoFactorAuthenticatable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     public const CREATED_AT = 'fecha_creacion';
 
@@ -23,9 +21,9 @@ class User extends Authenticatable
 
     protected $fillable = ['correo', 'contrasena', 'id_persona', 'activo'];
 
-    protected $attributes = ['activo' => true, 'version_sesion' => 1];
+    protected $attributes = ['activo' => true];
 
-    protected $hidden = ['contrasena', 'secreto_segundo_factor', 'codigos_respaldo_mfa'];
+    protected $hidden = ['contrasena'];
 
     public function getAuthPasswordName(): string
     {
@@ -64,39 +62,12 @@ class User extends Authenticatable
         return $this->forceFill(['fecha_verificacion_correo' => $this->freshTimestamp()])->save();
     }
 
-    // Fortify utiliza estos atributos nativos; solo se persisten sus equivalentes en español.
-    protected function twoFactorSecret(): Attribute
-    {
-        return Attribute::make(
-            get: fn () => $this->secreto_segundo_factor,
-            set: fn ($valor) => ['secreto_segundo_factor' => $valor],
-        );
-    }
-
-    protected function twoFactorRecoveryCodes(): Attribute
-    {
-        return Attribute::make(
-            get: fn () => $this->codigos_respaldo_mfa,
-            set: fn ($valor) => ['codigos_respaldo_mfa' => $valor],
-        );
-    }
-
-    protected function twoFactorConfirmedAt(): Attribute
-    {
-        return Attribute::make(
-            get: fn () => $this->fecha_confirmacion_mfa,
-            set: fn ($valor) => ['fecha_confirmacion_mfa' => $valor],
-        );
-    }
-
     protected function casts(): array
     {
         return [
             'fecha_verificacion_correo' => 'datetime',
             'contrasena' => 'hashed',
-            'version_sesion' => 'integer',
             'activo' => 'boolean',
-            'fecha_confirmacion_mfa' => 'datetime',
         ];
     }
 
@@ -115,6 +86,16 @@ class User extends Authenticatable
         return $this->belongsToMany(Rol::class, 'roles_usuario', 'id_usuario', 'id_rol');
     }
 
+    public function autenticacionDosFactores()
+    {
+        return $this->hasOne(AutenticacionDosFactores::class, 'id_usuario');
+    }
+
+    public function codigosRespaldo()
+    {
+        return $this->hasMany(CodigoRespaldo::class, 'id_usuario');
+    }
+
     public function es(string ...$roles): bool
     {
         return $this->roles->pluck('codigo')->intersect($roles)->isNotEmpty();
@@ -125,17 +106,31 @@ class User extends Authenticatable
         return $this->persona?->cliente?->id;
     }
 
+    public function tieneSegundoFactorConfirmado(): bool
+    {
+        $mfa = $this->relationLoaded('autenticacionDosFactores')
+            ? $this->autenticacionDosFactores
+            : $this->autenticacionDosFactores()->first();
+
+        return $mfa?->fecha_confirmacion !== null;
+    }
+
     public function perfil(): array
     {
+        $persona = $this->persona;
+        if ($persona && ! $persona->relationLoaded('tipoDocumento')) {
+            $persona->load('tipoDocumento');
+        }
+
         return [
             'id' => $this->id,
             'correo' => $this->correo,
             'activo' => $this->activo,
             'roles' => $this->roles->pluck('codigo'),
-            'persona' => $this->persona,
+            'persona' => $persona,
             'id_cliente' => $this->idCliente(),
             'id_empleado' => $this->empleado?->id,
-            'segundo_factor_configurado' => $this->fecha_confirmacion_mfa !== null,
+            'segundo_factor_configurado' => $this->tieneSegundoFactorConfirmado(),
         ];
     }
 }

@@ -1,6 +1,6 @@
 {
     "base": "milibrows",
-    "fecha": "2026-11-20",
+    "fecha": "2026-12-02",
     "tablas": {
         "asignaciones_insumos": {
             "columnas": [
@@ -1095,6 +1095,17 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "imagen_ruta",
+                    "type_name": "varchar",
+                    "type": "varchar(255)",
+                    "collation": "utf8mb4_unicode_ci",
                     "nullable": true,
                     "default": null,
                     "auto_increment": false,

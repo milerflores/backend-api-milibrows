@@ -23,27 +23,29 @@ class FidelizacionService
         $saldo = max(0, $this->saldo($idCliente));
         $activos = NivelFidelizacion::where('activo', true)
             ->orderByDesc('puntos_minimos')
-            ->orderByDesc('orden')
             ->get();
 
         return $activos->first(fn (NivelFidelizacion $n) => $n->puntos_minimos <= $saldo)
-            ?? NivelFidelizacion::where('codigo', 'glow')->firstOrFail();
+            ?? NivelFidelizacion::where('puntos_minimos', 0)->firstOrFail();
     }
 
-    public function cotizarServicio(int $idCliente, string|float $precioLista): array
+    public function cotizarConNivel(NivelFidelizacion $nivel, string|float $precioLista): array
     {
-        $nivel = $this->nivelActual($idCliente);
         $lista = round((float) $precioLista, 2);
         $descuento = round($lista * ((float) $nivel->porcentaje_descuento / 100), 2);
         $descuento = min($descuento, $lista);
-        $acordado = max(0.0, round($lista - $descuento, 2));
 
         return [
             'nivel' => $nivel,
             'precio_lista' => number_format($lista, 2, '.', ''),
             'monto_descuento_automatico' => number_format($descuento, 2, '.', ''),
-            'precio_acordado' => number_format($acordado, 2, '.', ''),
+            'precio_final' => number_format(max(0.0, round($lista - $descuento, 2)), 2, '.', ''),
         ];
+    }
+
+    public function cotizarServicio(int $idCliente, string|float $precioLista): array
+    {
+        return $this->cotizarConNivel($this->nivelActual($idCliente), $precioLista);
     }
 
     public function ajustar(User $u, array $d): MovimientoPuntos
@@ -69,17 +71,17 @@ class FidelizacionService
     public function resumen(int $idCliente): array
     {
         $saldo = $this->saldo($idCliente);
-        $nivelesActivos = NivelFidelizacion::where('activo', true)->orderBy('orden')->get();
+        $nivelesActivos = NivelFidelizacion::where('activo', true)->orderBy('puntos_minimos')->get();
         $nivel = $nivelesActivos->filter(fn ($n) => $n->puntos_minimos <= max(0, $saldo))->last()
-            ?? NivelFidelizacion::where('codigo', 'glow')->firstOrFail();
+            ?? NivelFidelizacion::where('puntos_minimos', 0)->firstOrFail();
         $siguiente = $nivelesActivos->first(fn ($n) => $n->puntos_minimos > max(0, $saldo));
 
         $servicios = ServicioCita::where('estado_servicio', 'realizado')
             ->whereHas('cita', fn ($q) => $q->where('id_cliente', $idCliente));
         $numero = (clone $servicios)->count();
         $visitas = (clone $servicios)->distinct()->count('id_cita');
-        $pagado = Cobro::whereHas('cita', fn ($q) => $q->where('id_cliente', $idCliente))
-            ->where('estado', 'registrado')
+        $pagado = Cobro::vigentes()
+            ->whereHas('cita', fn ($q) => $q->where('id_cliente', $idCliente))
             ->sum('importe');
 
         $movimientos = MovimientoPuntos::where('id_cliente', $idCliente)
@@ -93,7 +95,6 @@ class FidelizacionService
             'nivel' => $nivel,
             'siguiente_nivel' => $siguiente ? [
                 'id' => $siguiente->id,
-                'codigo' => $siguiente->codigo,
                 'nombre' => $siguiente->nombre,
                 'puntos_minimos' => $siguiente->puntos_minimos,
                 'porcentaje_descuento' => $siguiente->porcentaje_descuento,

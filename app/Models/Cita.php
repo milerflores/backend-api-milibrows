@@ -22,8 +22,7 @@ class Cita extends Model
     protected function casts(): array
     {
         return [
-            'fecha' => 'immutable_date',
-            'fecha_finalizacion' => 'immutable_datetime',
+            'fecha' => 'immutable_date:Y-m-d',
             'numero_revision' => 'integer',
         ];
     }
@@ -62,6 +61,11 @@ class Cita extends Model
         return $this->belongsTo(User::class, 'id_usuario_creador');
     }
 
+    public function nivel()
+    {
+        return $this->belongsTo(NivelFidelizacion::class, 'id_nivel');
+    }
+
     public function servicios()
     {
         return $this->hasMany(ServicioCita::class, 'id_cita')->orderBy('hora_inicio')->orderBy('id');
@@ -70,11 +74,6 @@ class Cita extends Model
     public function historial()
     {
         return $this->hasMany(HistorialCita::class, 'id_cita')->orderBy('numero_revision');
-    }
-
-    public function nota()
-    {
-        return $this->hasOne(NotaCita::class, 'id_cita');
     }
 
     public function cobros()

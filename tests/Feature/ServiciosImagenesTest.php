@@ -16,8 +16,10 @@ class ServiciosImagenesTest extends TestCase
 
     protected array $exceptTables = [
         'migrations',
+        'tipos_documento',
         'roles',
         'configuracion_estudio',
+        'canales_notificacion',
         'horarios_estudio',
         'metodos_pago',
         'categorias_inventario',
@@ -27,7 +29,7 @@ class ServiciosImagenesTest extends TestCase
     private function administrador(): void
     {
         $u = $this->usuario('administracion');
-        $u->forceFill(['fecha_confirmacion_mfa' => now()])->save();
+        $this->activarMfaConfirmado($u);
         $this->actingAs($u)->withSession(['mfa_usuario' => $u->id]);
         Storage::fake('public');
     }

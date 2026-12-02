@@ -3,6 +3,7 @@
 namespace App\Modules\Avisos;
 
 use App\Models\Aviso;
+use App\Models\CanalNotificacion;
 use App\Models\Cita;
 use App\Models\ConfiguracionEstudio;
 use Illuminate\Support\Facades\DB;
@@ -10,29 +11,37 @@ use Illuminate\Support\Facades\Mail;
 
 class AvisosService
 {
-    public function programar(Cita $c): void
+    public function programar(Cita $c, string $evento = 'confirmacion'): void
     {
-        $inicio = $c->fechaHoraInicio();
-        if (! $inicio) {
+        $canales = CanalNotificacion::where('activo', true)->get();
+        if ($canales->isEmpty()) {
             return;
         }
+
+        $inicio = $c->fechaHoraInicio();
         $cfg = ConfiguracionEstudio::findOrFail(1);
-        $idHistorial = $c->historial()->where('numero_revision', $c->numero_revision)->value('id');
-        foreach (['confirmacion' => now(), 'recordatorio' => $inicio->subMinutes($cfg->anticipacion_recordatorio_min)] as $tipo => $fecha) {
-            $a = Aviso::firstOrCreate(
-                ['clave_deduplicacion' => "cita:{$c->id}:{$c->numero_revision}:{$tipo}"],
-                [
-                    'id_cita' => $c->id,
-                    'id_historial_cita' => $idHistorial,
-                    'revision_cita' => $c->numero_revision,
-                    'tipo' => $tipo,
-                    'canal' => $cfg->canal_notificacion,
-                    'fecha_programada' => $fecha->max(now()),
-                    'estado' => 'pendiente',
-                ]
-            );
-            if ($tipo === 'confirmacion') {
-                DB::afterCommit(fn () => EnviarAviso::dispatch($a->id));
+        $tipos = [$evento => now()];
+        if (in_array($evento, ['confirmacion', 'reprogramacion'], true) && $inicio) {
+            $tipos['recordatorio'] = $inicio->subMinutes($cfg->anticipacion_recordatorio_min)->max(now());
+        }
+
+        foreach ($canales as $canal) {
+            foreach ($tipos as $tipo => $fecha) {
+                $a = Aviso::firstOrCreate(
+                    [
+                        'id_cita' => $c->id,
+                        'revision_cita' => $c->numero_revision,
+                        'tipo' => $tipo,
+                        'id_canal' => $canal->id,
+                    ],
+                    [
+                        'fecha_programada' => $fecha,
+                        'estado' => 'pendiente',
+                    ]
+                );
+                if ($tipo !== 'recordatorio') {
+                    DB::afterCommit(fn () => EnviarAviso::dispatch($a->id));
+                }
             }
         }
     }
@@ -40,8 +49,8 @@ class AvisosService
     public function invalidar(Cita $c): void
     {
         Aviso::where('id_cita', $c->id)
-            ->whereIn('estado', ['pendiente', 'sin_configurar'])
-            ->update(['estado' => 'invalidada']);
+            ->where('estado', 'pendiente')
+            ->update(['estado' => 'descartada']);
     }
 
     public function enviar(int $id): void
@@ -52,32 +61,59 @@ class AvisosService
         }
         DB::transaction(function () use ($referencia) {
             $c = Cita::with(['servicios', 'cliente.persona.usuario'])->lockForUpdate()->findOrFail($referencia->id_cita);
-            $a = Aviso::lockForUpdate()->findOrFail($referencia->id);
-            if (! in_array($a->estado, ['pendiente', 'sin_configurar'], true) || $a->fecha_programada->isFuture()) {
+            $a = Aviso::with('canal')->lockForUpdate()->findOrFail($referencia->id);
+            if ($a->estado !== 'pendiente' || $a->fecha_programada->isFuture()) {
                 return;
             }
+            if (! $a->canal || ! $a->canal->activo) {
+                $a->update(['estado' => 'descartada']);
+
+                return;
+            }
+
             $inicio = $c->fechaHoraInicio();
-            if ($c->estado !== 'confirmada' || $c->numero_revision !== $a->revision_cita || ! $inicio || ! $inicio->isFuture()) {
-                $a->update(['estado' => 'invalidada']);
+            if ($a->tipo === 'cancelacion') {
+                if ($c->estado !== 'cancelada' || $c->numero_revision !== $a->revision_cita) {
+                    $a->update(['estado' => 'descartada']);
+
+                    return;
+                }
+            } else {
+                if ($c->estado !== 'confirmada' || $c->numero_revision !== $a->revision_cita || ! $inicio || ! $inicio->isFuture()) {
+                    $a->update(['estado' => 'descartada']);
+
+                    return;
+                }
+            }
+
+            if ($a->canal->codigo !== 'correo') {
+                $a->update(['estado' => 'descartada']);
 
                 return;
             }
-            $canal = ConfiguracionEstudio::findOrFail(1)->canal_notificacion;
+
             $correo = $c->cliente->persona->correo_contacto ?? $c->cliente->persona->usuario?->correo;
-            if ($canal !== 'correo' || ! $correo) {
-                $a->update(['estado' => 'sin_configurar']);
+            if (! $correo) {
+                $a->update(['estado' => 'descartada']);
 
                 return;
             }
+
+            $asunto = match ($a->tipo) {
+                'confirmacion' => 'Confirmación de cita',
+                'reprogramacion' => 'Reprogramación de cita',
+                'cancelacion' => 'Cancelación de cita',
+                default => 'Recordatorio de cita',
+            };
+            $cuerpo = $a->tipo === 'cancelacion'
+                ? 'Su cita en '.config('app.name', 'MiliBrows Studio').' del '.$c->fecha->format('Y-m-d').' ha sido cancelada.'
+                : 'Su cita en '.config('app.name', 'MiliBrows Studio').' está confirmada para '.$inicio->format('Y-m-d H:i').' ('.config('app.timezone').').';
+
             try {
-                Mail::raw(
-                    'Su cita en MiliBrows Studio está confirmada para '.$inicio->format('Y-m-d H:i').' ('.config('app.timezone').').',
-                    fn ($m) => $m->to($correo)->subject($a->tipo === 'confirmacion' ? 'Confirmación de cita' : 'Recordatorio de cita')
-                );
-                $a->update(['estado' => 'enviada', 'canal' => $canal, 'fecha_envio' => now()]);
+                Mail::raw($cuerpo, fn ($m) => $m->to($correo)->subject($asunto));
+                $a->update(['estado' => 'enviada', 'fecha_envio' => now()]);
             } catch (\Throwable $error) {
                 report($error);
-                // Único intento de envío: conserva estado fallida sin reintentos automáticos.
                 $a->update(['estado' => 'fallida']);
             }
         }, 3);

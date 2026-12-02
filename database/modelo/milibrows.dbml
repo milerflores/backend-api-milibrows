@@ -1,4 +1,4 @@
-// MiLibrows: esquema físico vigente, 20/11/2026. Sin datos de usuarios.
+// MiLibrows: esquema físico vigente, 02/12/2026. Sin datos de usuarios.
 Project MiLibrows {
   database_type: 'MySQL'
 }
@@ -122,6 +122,7 @@ Table empleados {
   activo "tinyint(1)" [not null]
   fecha_creacion "timestamp" [null]
   fecha_actualizacion "timestamp" [null]
+  imagen_ruta "varchar(255)" [null]
   indexes {
     (id_usuario) [unique, name: 'empleados_id_usuario_unique']
   }

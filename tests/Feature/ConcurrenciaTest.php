@@ -15,8 +15,10 @@ class ConcurrenciaTest extends TestCase
 
     protected array $exceptTables = [
         'migrations',
+        'tipos_documento',
         'roles',
         'configuracion_estudio',
+        'canales_notificacion',
         'horarios_estudio',
         'metodos_pago',
         'categorias_inventario',
@@ -55,10 +57,10 @@ class ConcurrenciaTest extends TestCase
         $this->assertSame([201, 409], $this->simultaneas('reserva', $cliente->id, $d));
         $this->assertDatabaseCount('citas', 1);
 
-        $c = Cita::with('servicios')->first();
+        $c = Cita::with('servicios.descuentoManual')->first();
         $c->servicios()->update(['estado_servicio' => 'realizado']);
         $c->update(['estado' => 'completada']);
-        $total = number_format((float) $c->servicios()->sum('precio_acordado'), 2, '.', '');
+        $total = number_format((float) $c->servicios->sum(fn ($s) => (float) $s->precio_final), 2, '.', '');
 
         $recepcion = $this->usuario('recepcion');
         // Dos cobros simultáneos por el total completo: solo uno debe entrar, el segundo excede saldo (422).
@@ -69,9 +71,13 @@ class ConcurrenciaTest extends TestCase
         $admin = $this->usuario('administracion');
         // Stock 5, dos entregas simultáneas de 3: solo una debe pasar (201) y la otra fallar por stock (409).
         $i = Insumo::create(['id_categoria' => 1, 'nombre' => 'Prueba', 'existencias_actuales' => 5]);
-        $entrega = ['id_insumo' => $i->id, 'id_empleado' => $e->empleado->id, 'cantidad_entregada' => 3];
+        $entrega = [
+            'id_empleado' => $e->empleado->id,
+            'items' => [['id_insumo' => $i->id, 'cantidad' => 3]],
+        ];
         $this->assertSame([201, 409], $this->simultaneas('stock', $admin->id, $entrega));
         $this->assertSame(2, $i->fresh()->existencias_actuales);
+        $this->assertDatabaseCount('entregas_insumos', 1);
         $this->assertDatabaseCount('asignaciones_insumos', 1);
         $this->assertDatabaseCount('movimientos_inventario', 1);
     }

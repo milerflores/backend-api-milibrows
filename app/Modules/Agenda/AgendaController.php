@@ -15,7 +15,7 @@ class AgendaController extends Controller
 {
     public function catalogo()
     {
-        return ['datos' => Servicio::where('activo', true)->where('visible_al_publico', true)->orderBy('nombre')->get()];
+        return ['datos' => Servicio::where('activo', true)->orderBy('nombre')->get()];
     }
 
     public function estilistas()
@@ -29,11 +29,10 @@ class AgendaController extends Controller
             ->values()
             ->map(fn (Empleado $e) => [
                 'id' => $e->id,
-                'nombre_completo' => $e->usuario->persona?->nombre_completo ?? $e->cargo,
-                'cargo' => $e->cargo,
+                'nombre_completo' => $e->usuario->persona?->nombre_completo ?? '',
                 'imagen_url' => $e->imagen_url,
                 'ids_servicios' => $e->servicios
-                    ->filter(fn (Servicio $s) => $s->activo && $s->visible_al_publico && (bool) ($s->pivot->activo ?? false))
+                    ->filter(fn (Servicio $s) => $s->activo)
                     ->pluck('id')
                     ->values()
                     ->all(),
@@ -60,7 +59,7 @@ class AgendaController extends Controller
     {
         $s = Servicio::findOrFail($id);
         $esAdmin = $r->user('sanctum')?->es('administracion') ?? false;
-        abort_unless($esAdmin || ($s->activo && $s->visible_al_publico), 404);
+        abort_unless($esAdmin || $s->activo, 404);
         abort_unless($s->imagen_ruta && Storage::disk('public')->exists($s->imagen_ruta), 404);
 
         return Storage::disk('public')->response($s->imagen_ruta, null, [
@@ -77,7 +76,7 @@ class AgendaController extends Controller
             'ids_servicios.*' => 'required|integer|distinct|exists:servicios,id',
             'id_empleado' => 'nullable|integer|exists:empleados,id',
         ]);
-        $duracion = $disponibilidad->servicios($d['ids_servicios'], true)->sum('duracion_minutos');
+        $duracion = $disponibilidad->servicios($d['ids_servicios'])->sum('duracion_minutos');
 
         return ['datos' => $disponibilidad->consultar($d['ids_servicios'], CarbonImmutable::parse($d['fecha']), $duracion, $d['id_empleado'] ?? null)];
     }
@@ -114,6 +113,7 @@ class AgendaController extends Controller
         $d = $r->validate([
             'fecha' => 'required|date_format:Y-m-d|after_or_equal:today',
             'id_cliente' => 'sometimes|integer|exists:clientes,id',
+            'origen' => 'sometimes|in:web,recepcion,whatsapp,otro',
             'servicios' => 'required|array|min:1|max:20',
             'servicios.*.id_servicio' => 'required|integer|exists:servicios,id',
             'servicios.*.id_empleado' => 'required|integer|exists:empleados,id',
@@ -122,6 +122,7 @@ class AgendaController extends Controller
         if ($r->user()->es('cliente')) {
             abort_if($r->has('id_cliente'), 403, 'La identidad se obtiene de la cuenta.');
             $d['id_cliente'] = $r->user()->idCliente();
+            $d['origen'] = 'web';
         }
         abort_unless($d['id_cliente'] ?? null, 422, 'Indique id_cliente.');
 
@@ -138,14 +139,7 @@ class AgendaController extends Controller
             'id_cliente' => 'nullable|integer',
         ]);
         $u = $r->user();
-        $q = Cita::with([
-            'servicios.empleado.usuario.persona',
-            'servicios.descuentoManual.motivo',
-            'cliente.persona',
-            'nota',
-            'historial',
-            'cobros.metodo',
-        ]);
+        $q = Cita::with(AgendaService::RELACIONES_CITA);
         if ($u->es('cliente')) {
             $q->where('id_cliente', $u->idCliente());
         } elseif ($u->es('estilista') && ! $u->es('administracion', 'recepcion')) {
@@ -181,14 +175,7 @@ class AgendaController extends Controller
 
     public function detalle(Request $r, int $id)
     {
-        $c = Cita::with([
-            'servicios.empleado.usuario.persona',
-            'servicios.descuentoManual.motivo',
-            'cliente.persona',
-            'nota',
-            'historial',
-            'cobros.metodo',
-        ])->findOrFail($id);
+        $c = Cita::with(AgendaService::RELACIONES_CITA)->findOrFail($id);
         Gate::authorize('view', $c);
 
         return ['datos' => (new CitaResource($c))->resolve($r)];
@@ -221,9 +208,9 @@ class AgendaController extends Controller
                 'servicios.*.id_servicio_cita' => 'required|integer|distinct',
                 'servicios.*.estado_servicio' => 'required|in:realizado,cancelado,no_realizado',
                 'servicios.*.motivo_estado_servicio' => 'nullable|string|max:2000',
-                'nota' => 'sometimes|array:descripcion_tratamiento,observaciones',
-                'nota.descripcion_tratamiento' => 'nullable|string|max:5000',
-                'nota.observaciones' => 'nullable|string|max:5000',
+                'servicios.*.nota' => 'sometimes|nullable|array:descripcion_tratamiento,observaciones',
+                'servicios.*.nota.descripcion_tratamiento' => 'nullable|string|max:5000',
+                'servicios.*.nota.observaciones' => 'nullable|string|max:5000',
             ]),
             default => [],
         };
@@ -241,10 +228,20 @@ class AgendaController extends Controller
         return ['datos' => (new CitaResource($agenda->actualizarEstadoServicio($r->user(), $id, $idServicioCita, $d)))->resolve($r)];
     }
 
+    public function guardarNotaServicio(Request $r, int $id, int $idServicioCita, AgendaService $agenda)
+    {
+        $d = $r->validate([
+            'descripcion_tratamiento' => 'nullable|string|max:5000',
+            'observaciones' => 'nullable|string|max:5000',
+        ]);
+
+        return ['datos' => (new CitaResource($agenda->guardarNotaServicio($r->user(), $id, $idServicioCita, $d)))->resolve($r)];
+    }
+
     public function aplicarDescuentoManual(Request $r, int $id, int $idServicioCita, AgendaService $agenda)
     {
         $d = $r->validate([
-            'monto' => 'required|numeric|decimal:0,2|min:0|max:9999999999.99',
+            'monto' => 'required|numeric|decimal:0,2|gt:0|max:9999999999.99',
             'id_motivo_descuento' => 'nullable|integer|exists:motivos_descuento,id',
             'nota' => 'nullable|string|max:2000',
         ]);

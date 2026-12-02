@@ -4,9 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class DescuentoManualCita extends Model
+class DescuentoManualServicio extends Model
 {
-    protected $table = 'descuentos_manuales_cita';
+    protected $table = 'descuentos_manuales_servicio';
 
     protected $primaryKey = 'id_servicio_cita';
 
@@ -14,7 +14,11 @@ class DescuentoManualCita extends Model
 
     protected $guarded = [];
 
-    public $timestamps = false;
+    public const CREATED_AT = 'fecha_creacion';
+
+    public const UPDATED_AT = null;
+
+    public $timestamps = true;
 
     protected function casts(): array
     {

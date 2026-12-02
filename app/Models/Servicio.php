@@ -10,7 +10,7 @@ class Servicio extends Model
 
     protected $guarded = ['id'];
 
-    protected $attributes = ['activo' => true, 'visible_al_publico' => true];
+    protected $attributes = ['activo' => true];
 
     protected $hidden = ['imagen_ruta'];
 
@@ -35,7 +35,6 @@ class Servicio extends Model
             'precio' => 'decimal:2',
             'duracion_minutos' => 'integer',
             'activo' => 'boolean',
-            'visible_al_publico' => 'boolean',
         ];
     }
 }

@@ -2,12 +2,83 @@
 openapi: "3.1.0"
 info:
   title: "MiliBrows Studio API"
-  version: "2.0.0"
-  description: "Monolito modular Laravel 13 y MySQL/InnoDB para portal, panel y app móvil. Esquema vigente (multi-estilista, pagos parciales, fidelización por puntos y descuentos, inventario por unidades enteras)."
+  version: "3.0.0"
+  description: "Monolito modular Laravel 13 y MySQL/InnoDB para portal, panel y app móvil. Esquema normalizado (35 tablas de negocio: tipos de documento, 2FA propio, cierres y ausencias, notas por servicio, anulaciones de cobro, niveles dinámicos y entregas agrupadas de insumos)."
 servers:
   -
     url: "/api/v1"
 paths:
+  "/tipos-documento":
+    get:
+      operationId: "get__tipos_documento"
+      summary: "Listar tipos de documento activos"
+      tags:
+        - "tipos-documento"
+      description: "Público."
+      security: []
+      "x-permisos": "Público."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/TipoDocumento"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/acceso/cookie-csrf":
     get:
       operationId: "get__acceso_cookie_csrf"
@@ -227,7 +298,7 @@ paths:
   "/acceso/registro":
     post:
       operationId: "post__acceso_registro"
-      summary: "Registrar cliente y vincular ficha libre por DNI"
+      summary: "Registrar cliente y vincular ficha libre por tipo y número de documento"
       tags:
         - "acceso"
       description: "Público."
@@ -395,7 +466,7 @@ paths:
   "/acceso/restablecer-contrasena":
     post:
       operationId: "post__acceso_restablecer_contrasena"
-      summary: "Restablecer contraseña y revocar accesos previos"
+      summary: "Restablecer contraseña (máx. 5 intentos) y revocar accesos previos"
       tags:
         - "acceso"
       description: "Público."
@@ -617,7 +688,7 @@ paths:
   "/acceso/segundo-factor/activar":
     post:
       operationId: "post__acceso_segundo_factor_activar"
-      summary: "Preparar secreto TOTP y códigos cifrados"
+      summary: "Preparar secreto TOTP cifrado"
       tags:
         - "acceso"
       description: "Administración, Recepción o Estilista. MFA obligatorio para Administración y para quien lo haya confirmado."
@@ -777,7 +848,7 @@ paths:
   "/acceso/segundo-factor/confirmar":
     post:
       operationId: "post__acceso_segundo_factor_confirmar"
-      summary: "Confirmar TOTP y obtener códigos de recuperación"
+      summary: "Confirmar TOTP y generar códigos de respaldo de un solo uso"
       tags:
         - "acceso"
       description: "Administración, Recepción o Estilista. MFA obligatorio para Administración y para quien lo haya confirmado."
@@ -873,7 +944,7 @@ paths:
   "/acceso/segundo-factor/verificar":
     post:
       operationId: "post__acceso_segundo_factor_verificar"
-      summary: "Verificar el segundo factor en una nueva sesión"
+      summary: "Verificar el segundo factor con TOTP o código de respaldo"
       tags:
         - "acceso"
       description: "Administración, Recepción o Estilista. MFA obligatorio para Administración y para quien lo haya confirmado."
@@ -964,10 +1035,196 @@ paths:
                 -
                   required:
                     - "codigo_recuperacion"
+  "/acceso/segundo-factor/codigos-respaldo":
+    post:
+      operationId: "post__acceso_segundo_factor_codigos_respaldo"
+      summary: "Regenerar códigos de respaldo de un solo uso (invalida los anteriores)"
+      tags:
+        - "acceso"
+      description: "Administración, Recepción o Estilista. MFA obligatorio para Administración y para quien lo haya confirmado."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, Recepción o Estilista. MFA obligatorio para Administración y para quien lo haya confirmado."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    type: "object"
+                    properties:
+                      codigos_recuperacion:
+                        type: "array"
+                        items:
+                          type: "string"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                contrasena:
+                  type: "string"
+                  writeOnly: true
+              required:
+                - "contrasena"
+  "/acceso/contrasena":
+    put:
+      operationId: "put__acceso_contrasena"
+      summary: "Cambiar la contraseña del usuario autenticado (revoca otras sesiones y tokens)"
+      tags:
+        - "acceso"
+      description: "autenticado"
+      security:
+        -
+          sesionWeb: []
+        -
+          tokenMovil: []
+      "x-permisos": "autenticado"
+      responses:
+        "200":
+          description: "Contraseña actualizada correctamente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Mensaje"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                contrasena_actual:
+                  type: "string"
+                  writeOnly: true
+                contrasena:
+                  type: "string"
+                  minLength: 10
+                  writeOnly: true
+                contrasena_confirmacion:
+                  type: "string"
+                  minLength: 10
+                  writeOnly: true
+              required:
+                - "contrasena_actual"
+                - "contrasena"
+                - "contrasena_confirmacion"
   "/servicios":
     get:
       operationId: "get__servicios"
-      summary: "Consultar catálogo público"
+      summary: "Consultar catálogo activo de servicios"
       tags:
         - "servicios"
       description: "Público."
@@ -1119,10 +1376,10 @@ paths:
   "/estilistas":
     get:
       operationId: "get__estilistas"
-      summary: "Consultar estilistas públicas"
+      summary: "Consultar estilistas disponibles para reserva"
       tags:
-        - "agenda"
-      description: "Público. Devuelve estilistas activas que admiten reservas con sus servicios públicos habilitados."
+        - "estilistas"
+      description: "Público."
       security: []
       "x-permisos": "Público."
       responses:
@@ -1136,32 +1393,51 @@ paths:
                   datos:
                     type: "array"
                     items:
-                      type: "object"
-                      properties:
-                        id:
-                          type: "integer"
-                        nombre_completo:
-                          type: "string"
-                        cargo:
-                          type: "string"
-                        imagen_url:
-                          anyOf:
-                            -
-                              type: "string"
-                            -
-                              type: "null"
-                        ids_servicios:
-                          type: "array"
-                          items:
-                            type: "integer"
-                      required:
-                        - "id"
-                        - "nombre_completo"
-                        - "cargo"
-                        - "imagen_url"
-                        - "ids_servicios"
+                      "$ref": "#/components/schemas/EstilistaPublica"
                 required:
                   - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
         "500":
           description: "Error interno sin detalles sensibles."
           content:
@@ -1171,12 +1447,76 @@ paths:
   "/estilistas/{id}/imagen":
     get:
       operationId: "get__estilistas_id_imagen"
-      summary: "Obtener fotografía de una estilista"
+      summary: "Consultar foto de la estilista"
       tags:
-        - "agenda"
-      description: "Público para estilistas activas que admiten reservas; Administración puede ver cualquiera."
+        - "estilistas"
+      description: "Público."
       security: []
-      "x-permisos": "Público para estilistas activas que admiten reservas."
+      "x-permisos": "Público."
+      responses:
+        "200":
+          description: "Imagen de la estilista."
+          content:
+            "image/jpeg":
+              schema:
+                type: "string"
+                format: "binary"
+            "image/png":
+              schema:
+                type: "string"
+                format: "binary"
+            "image/webp":
+              schema:
+                type: "string"
+                format: "binary"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
       parameters:
         -
           name: "id"
@@ -1185,23 +1525,10 @@ paths:
           schema:
             type: "integer"
             minimum: 1
-      responses:
-        "200":
-          description: "Archivo de imagen de la estilista."
-          content:
-            "image/jpeg": {}
-            "image/png": {}
-            "image/webp": {}
-        "404":
-          description: "Estilista o imagen inexistente."
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
   "/disponibilidad":
     get:
       operationId: "get__disponibilidad"
-      summary: "Consultar estilistas e intervalos libres"
+      summary: "Consultar estilistas e intervalos libres (descuenta cierres y ausencias)"
       tags:
         - "disponibilidad"
       description: "Público."
@@ -1511,7 +1838,7 @@ paths:
   "/citas/{id}":
     get:
       operationId: "get__citas_id"
-      summary: "Consultar cita, servicios, descuentos y cobros"
+      summary: "Consultar cita, servicios, notas, descuentos y cobros"
       tags:
         - "citas"
       description: "Cliente: citas propias. Estilista: citas con servicios asignados. Administración y Recepción: agenda general."
@@ -1872,12 +2199,16 @@ paths:
               type: "object"
               properties:
                 motivo:
-                  type: "string"
-                  maxLength: 2000
+                  anyOf:
+                    -
+                      type: "string"
+                      maxLength: 2000
+                    -
+                      type: "null"
   "/citas/{id}/completar":
     post:
       operationId: "post__citas_id_completar"
-      summary: "Registrar resultado de todos los servicios y completar cita"
+      summary: "Registrar resultado y notas por servicio y completar cita"
       tags:
         - "citas"
       description: "Administración con MFA, Recepción o Estilista asignada; sesión web."
@@ -1971,8 +2302,6 @@ paths:
                   type: "array"
                   items:
                     "$ref": "#/components/schemas/ResultadoServicio"
-                nota:
-                  "$ref": "#/components/schemas/Nota"
               required:
                 - "servicios"
   "/citas/{id}/marcar-inasistencia":
@@ -2177,10 +2506,109 @@ paths:
                       type: "null"
               required:
                 - "estado_servicio"
+  "/citas/{id}/servicios/{idServicioCita}/nota":
+    put:
+      operationId: "put__citas_id_servicios_id_ervicio_ita_nota"
+      summary: "Registrar o actualizar nota clínica/tratamiento de un servicio"
+      tags:
+        - "citas"
+      description: "Administración con MFA, Recepción o Estilista asignada; sesión web."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración con MFA, Recepción o Estilista asignada; sesión web."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    "$ref": "#/components/schemas/Cita"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "idServicioCita"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/NotaServicioSolicitud"
   "/citas/{id}/servicios/{idServicioCita}/descuento-manual":
     put:
       operationId: "put__citas_id_servicios_id_ervicio_ita_descuento_manual"
-      summary: "Aplicar o actualizar descuento manual antes del cobro"
+      summary: "Aplicar o actualizar descuento manual (> 0) antes del cobro"
       tags:
         - "citas"
       description: "Administración con MFA o Recepción, mediante sesión web."
@@ -2443,7 +2871,7 @@ paths:
                 "$ref": "#/components/schemas/Error"
     patch:
       operationId: "patch__mi_perfil"
-      summary: "Actualizar contacto y preferencias"
+      summary: "Actualizar datos de contacto del cliente"
       tags:
         - "mi-perfil"
       description: "Cliente; registros propios."
@@ -2932,7 +3360,7 @@ paths:
   "/empleados/{id}":
     get:
       operationId: "get__empleados_id"
-      summary: "Consultar perfil e insumos asignados"
+      summary: "Consultar perfil, horarios, ausencias y entregas de insumos"
       tags:
         - "empleados"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -3101,31 +3529,17 @@ paths:
               "$ref": "#/components/schemas/EmpleadoActualizacion"
     delete:
       operationId: "delete__empleados_id"
-      summary: "Eliminar personal"
+      summary: "Eliminar empleado sin historial operativo"
       tags:
-        - "personal"
-      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual. Solo permite eliminar cuentas sin historial asociado y distintas a la propia."
+        - "empleados"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
       security:
         -
           sesionWeb: []
       "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
-      parameters:
-        -
-          name: "id"
-          in: "path"
-          required: true
-          schema:
-            type: "integer"
-            minimum: 1
-        -
-          name: "X-XSRF-TOKEN"
-          in: "header"
-          required: false
-          schema:
-            type: "string"
       responses:
         "204":
-          description: "Registro de personal eliminado correctamente."
+          description: "Operación correcta sin cuerpo."
         "401":
           description: "Sesión o token ausente, inválido o expirado."
           content:
@@ -3145,7 +3559,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Error"
         "409":
-          description: "No se puede eliminar porque es tu propia cuenta o tiene historial asociado."
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
           content:
             "application/json":
               schema:
@@ -3156,10 +3570,43 @@ paths:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
   "/empleados/{id}/cuenta":
     patch:
       operationId: "patch__empleados_id_cuenta"
-      summary: "Cambiar correo, rol o acceso"
+      summary: "Cambiar correo, rol o acceso (revoca sesiones activas)"
       tags:
         - "empleados"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -3251,7 +3698,7 @@ paths:
   "/empleados/{id}/cuenta/contrasena":
     put:
       operationId: "put__empleados_id_cuenta_contrasena"
-      summary: "Establecer nueva contraseña inicial"
+      summary: "Establecer nueva contraseña (revoca sesiones activas)"
       tags:
         - "empleados"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -3339,10 +3786,10 @@ paths:
                   description: "Debe incluir mayúsculas, minúsculas y números."
               required:
                 - "contrasena"
-  "/empleados/{id}/jornada":
+  "/empleados/{id}/horarios":
     put:
-      operationId: "put__empleados_id_jornada"
-      summary: "Reemplazar jornada semanal"
+      operationId: "put__empleados_id_horarios"
+      summary: "Reemplazar horarios semanales del empleado"
       tags:
         - "empleados"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -3361,7 +3808,7 @@ paths:
                   datos:
                     type: "array"
                     items:
-                      "$ref": "#/components/schemas/Jornada"
+                      "$ref": "#/components/schemas/HorarioEmpleado"
                 required:
                   - "datos"
         "401":
@@ -3434,12 +3881,268 @@ paths:
             schema:
               type: "object"
               properties:
-                jornada:
+                horarios:
                   type: "array"
                   items:
                     "$ref": "#/components/schemas/Tramo"
               required:
-                - "jornada"
+                - "horarios"
+  "/empleados/{id}/ausencias":
+    get:
+      operationId: "get__empleados_id_ausencias"
+      summary: "Listar ausencias y permisos del empleado"
+      tags:
+        - "empleados"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/AusenciaEmpleado"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+    post:
+      operationId: "post__empleados_id_ausencias"
+      summary: "Registrar ausencia o permiso de empleado"
+      tags:
+        - "empleados"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "201":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    "$ref": "#/components/schemas/AusenciaEmpleado"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AusenciaEmpleadoSolicitud"
+  "/empleados/{id}/ausencias/{idAusencia}":
+    delete:
+      operationId: "delete__empleados_id_ausencias_id_usencia"
+      summary: "Eliminar ausencia de empleado"
+      tags:
+        - "empleados"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "204":
+          description: "Operación correcta sin cuerpo."
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "idAusencia"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
   "/empleados/{id}/servicios":
     put:
       operationId: "put__empleados_id_servicios"
@@ -3736,13 +4439,6 @@ paths:
             maxLength: 100
           description: ""
         -
-          name: "activo"
-          in: "query"
-          required: false
-          schema:
-            type: "boolean"
-          description: ""
-        -
           name: "pagina"
           in: "query"
           schema:
@@ -3751,7 +4447,7 @@ paths:
           description: "Página de 30 registros."
     post:
       operationId: "post__clientes"
-      summary: "Crear ficha sin cuenta"
+      summary: "Crear ficha de cliente sin cuenta"
       tags:
         - "clientes"
       description: "Administración con MFA o Recepción, mediante sesión web."
@@ -3836,7 +4532,7 @@ paths:
   "/clientes/{id}":
     get:
       operationId: "get__clientes_id"
-      summary: "Consultar ficha"
+      summary: "Consultar ficha de cliente"
       tags:
         - "clientes"
       description: "Administración con MFA o Recepción, mediante sesión web."
@@ -4004,13 +4700,12 @@ paths:
             schema:
               type: "object"
               properties:
-                dni:
-                  anyOf:
-                    -
-                      type: "string"
-                      pattern: "^\\d{8}$"
-                    -
-                      type: "null"
+                id_tipo_documento:
+                  type: "integer"
+                  minimum: 1
+                numero_documento:
+                  type: "string"
+                  maxLength: 20
                 nombre:
                   type: "string"
                   maxLength: 100
@@ -4039,42 +4734,19 @@ paths:
                       maxLength: 255
                     -
                       type: "null"
-                preferencias:
-                  anyOf:
-                    -
-                      type: "string"
-                      maxLength: 2000
-                    -
-                      type: "null"
-                activo:
-                  type: "boolean"
     delete:
       operationId: "delete__clientes_id"
-      summary: "Eliminar ficha de cliente"
+      summary: "Eliminar ficha sin cuenta ni historial"
       tags:
         - "clientes"
-      description: "Administración o recepción. Solo permite eliminar clientes sin citas, sin movimientos de puntos y sin cuenta de acceso vinculada."
+      description: "Administración con MFA o Recepción, mediante sesión web."
       security:
         -
           sesionWeb: []
-      "x-permisos": "Administración o recepción por sesión web."
-      parameters:
-        -
-          name: "id"
-          in: "path"
-          required: true
-          schema:
-            type: "integer"
-            minimum: 1
-        -
-          name: "X-XSRF-TOKEN"
-          in: "header"
-          required: false
-          schema:
-            type: "string"
+      "x-permisos": "Administración con MFA o Recepción, mediante sesión web."
       responses:
         "204":
-          description: "Ficha de cliente eliminada correctamente."
+          description: "Operación correcta sin cuerpo."
         "401":
           description: "Sesión o token ausente, inválido o expirado."
           content:
@@ -4094,7 +4766,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Error"
         "409":
-          description: "No se puede eliminar porque tiene citas, puntos o una cuenta de acceso vinculada."
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
           content:
             "application/json":
               schema:
@@ -4105,6 +4777,39 @@ paths:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
   "/clientes/{id}/historial":
     get:
       operationId: "get__clientes_id_historial"
@@ -4478,11 +5183,6 @@ paths:
                   enum:
                     - "0"
                     - "1"
-                visible_al_publico:
-                  type: "string"
-                  enum:
-                    - "0"
-                    - "1"
                 imagen:
                   type: "string"
                   format: "binary"
@@ -4611,8 +5311,6 @@ paths:
                   maximum: 720
                 activo:
                   type: "boolean"
-                visible_al_publico:
-                  type: "boolean"
           "multipart/form-data":
             schema:
               type: "object"
@@ -4650,11 +5348,6 @@ paths:
                   enum:
                     - "0"
                     - "1"
-                visible_al_publico:
-                  type: "string"
-                  enum:
-                    - "0"
-                    - "1"
                 imagen:
                   type: "string"
                   format: "binary"
@@ -4664,17 +5357,17 @@ paths:
                   const: "PATCH"
     delete:
       operationId: "delete__administracion_servicios_id"
-      summary: "Eliminar servicio"
+      summary: "Eliminar servicio sin citas"
       tags:
         - "administracion"
-      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual. Solo permite eliminar servicios sin citas registradas."
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
       security:
         -
           sesionWeb: []
       "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
       responses:
         "204":
-          description: "Servicio eliminado correctamente."
+          description: "Operación correcta sin cuerpo."
         "401":
           description: "Sesión o token ausente, inválido o expirado."
           content:
@@ -4694,13 +5387,19 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Error"
         "409":
-          description: "No se puede eliminar porque el servicio tiene citas registradas."
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
           content:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/Error"
         "419":
           description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
           content:
             "application/json":
               schema:
@@ -4891,17 +5590,6 @@ paths:
                 id:
                   type: "integer"
                   minimum: 1
-                nombre_estudio:
-                  type: "string"
-                  maxLength: 255
-                canal_notificacion:
-                  anyOf:
-                    -
-                      type: "string"
-                      enum:
-                        - "correo"
-                    -
-                      type: "null"
                 anticipacion_recordatorio_min:
                   type: "integer"
                   minimum: 1
@@ -4914,7 +5602,7 @@ paths:
   "/configuracion/horario-estudio":
     get:
       operationId: "get__configuracion_horario_estudio"
-      summary: "Consultar horario semanal"
+      summary: "Consultar horario semanal del estudio"
       tags:
         - "configuracion"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -4933,7 +5621,7 @@ paths:
                   datos:
                     type: "array"
                     items:
-                      "$ref": "#/components/schemas/Horario"
+                      "$ref": "#/components/schemas/HorarioEstudio"
                 required:
                   - "datos"
         "401":
@@ -4986,7 +5674,7 @@ paths:
                 "$ref": "#/components/schemas/Error"
     put:
       operationId: "put__configuracion_horario_estudio"
-      summary: "Reemplazar horario semanal"
+      summary: "Reemplazar horario semanal del estudio"
       tags:
         - "configuracion"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -5005,7 +5693,7 @@ paths:
                   datos:
                     type: "array"
                     items:
-                      "$ref": "#/components/schemas/Horario"
+                      "$ref": "#/components/schemas/HorarioEstudio"
                 required:
                   - "datos"
         "401":
@@ -5077,10 +5765,10 @@ paths:
                     "$ref": "#/components/schemas/Tramo"
               required:
                 - "horario"
-  "/configuracion/notificaciones":
+  "/configuracion/cierres-estudio":
     get:
-      operationId: "get__configuracion_notificaciones"
-      summary: "Consultar canal y anticipación de avisos"
+      operationId: "get__configuracion_cierres_estudio"
+      summary: "Listar cierres y feriados del estudio"
       tags:
         - "configuracion"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -5097,7 +5785,9 @@ paths:
                 type: "object"
                 properties:
                   datos:
-                    "$ref": "#/components/schemas/Notificaciones"
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/CierreEstudio"
                 required:
                   - "datos"
         "401":
@@ -5148,9 +5838,9 @@ paths:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/Error"
-    put:
-      operationId: "put__configuracion_notificaciones"
-      summary: "Configurar avisos por correo"
+    post:
+      operationId: "post__configuracion_cierres_estudio"
+      summary: "Registrar cierre total o parcial del estudio"
       tags:
         - "configuracion"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -5159,7 +5849,7 @@ paths:
           sesionWeb: []
       "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
       responses:
-        "200":
+        "201":
           description: "Operación correcta"
           content:
             "application/json":
@@ -5167,7 +5857,7 @@ paths:
                 type: "object"
                 properties:
                   datos:
-                    "$ref": "#/components/schemas/Notificaciones"
+                    "$ref": "#/components/schemas/CierreEstudio"
                 required:
                   - "datos"
         "401":
@@ -5231,7 +5921,239 @@ paths:
         content:
           "application/json":
             schema:
-              "$ref": "#/components/schemas/Notificaciones"
+              "$ref": "#/components/schemas/CierreEstudioSolicitud"
+  "/configuracion/cierres-estudio/{id}":
+    delete:
+      operationId: "delete__configuracion_cierres_estudio_id"
+      summary: "Eliminar cierre del estudio"
+      tags:
+        - "configuracion"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "204":
+          description: "Operación correcta sin cuerpo."
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
+  "/configuracion/notificaciones":
+    get:
+      operationId: "get__configuracion_notificaciones"
+      summary: "Consultar anticipación y canales de notificación"
+      tags:
+        - "configuracion"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    "$ref": "#/components/schemas/NotificacionesConfig"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+    put:
+      operationId: "put__configuracion_notificaciones"
+      summary: "Actualizar anticipación y canales activos"
+      tags:
+        - "configuracion"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    "$ref": "#/components/schemas/NotificacionesConfig"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/NotificacionesSolicitud"
   "/administracion/resumen":
     get:
       operationId: "get__administracion_resumen"
@@ -5396,7 +6318,7 @@ paths:
   "/caja/cobros":
     get:
       operationId: "get__caja_cobros"
-      summary: "Listar cobros registrados y anulados"
+      summary: "Listar cobros vigentes y anulados"
       tags:
         - "caja"
       description: "Administración con MFA o Recepción, mediante sesión web."
@@ -5619,7 +6541,7 @@ paths:
   "/caja/cobros/{id}/anular":
     post:
       operationId: "post__caja_cobros_id_anular"
-      summary: "Anular un cobro registrado y revertir puntos"
+      summary: "Registrar anulación de cobro y revertir puntos"
       tags:
         - "caja"
       description: "Administración con MFA o Recepción, mediante sesión web."
@@ -5717,7 +6639,7 @@ paths:
   "/caja/ingresos":
     get:
       operationId: "get__caja_ingresos"
-      summary: "Consultar ingresos por fecha y método"
+      summary: "Consultar ingresos vigentes por fecha y método"
       tags:
         - "caja"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -6198,31 +7120,17 @@ paths:
                   type: "boolean"
     delete:
       operationId: "delete__inventario_insumos_id"
-      summary: "Eliminar insumo"
+      summary: "Eliminar insumo sin movimientos"
       tags:
         - "inventario"
-      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual. Solo permite eliminar insumos sin movimientos ni asignaciones."
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
       security:
         -
           sesionWeb: []
       "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
-      parameters:
-        -
-          name: "id"
-          in: "path"
-          required: true
-          schema:
-            type: "integer"
-            minimum: 1
-        -
-          name: "X-XSRF-TOKEN"
-          in: "header"
-          required: false
-          schema:
-            type: "string"
       responses:
         "204":
-          description: "Insumo eliminado correctamente."
+          description: "Operación correcta sin cuerpo."
         "401":
           description: "Sesión o token ausente, inválido o expirado."
           content:
@@ -6242,7 +7150,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Error"
         "409":
-          description: "No se puede eliminar porque el insumo tiene movimientos o asignaciones registradas."
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
           content:
             "application/json":
               schema:
@@ -6253,10 +7161,43 @@ paths:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
   "/inventario/movimientos":
     get:
       operationId: "get__inventario_movimientos"
-      summary: "Listar trazabilidad de stock"
+      summary: "Listar kardex de movimientos de stock"
       tags:
         - "inventario"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -6440,10 +7381,185 @@ paths:
           "application/json":
             schema:
               "$ref": "#/components/schemas/MovimientoSolicitud"
+  "/inventario/entregas":
+    get:
+      operationId: "get__inventario_entregas"
+      summary: "Listar entregas de insumos agrupadas"
+      tags:
+        - "inventario"
+      description: "Administración con MFA o Estilista, mediante sesión web."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración con MFA o Estilista, mediante sesión web."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/EntregaInsumo"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id_empleado"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+          description: ""
+        -
+          name: "pagina"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+          description: "Página de 30 registros."
+    post:
+      operationId: "post__inventario_entregas"
+      summary: "Registrar entrega de uno o más insumos y descontar stock"
+      tags:
+        - "inventario"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "201":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    "$ref": "#/components/schemas/EntregaInsumo"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/EntregaSolicitud"
   "/inventario/asignaciones":
     get:
       operationId: "get__inventario_asignaciones"
-      summary: "Listar entregas por estilista y estado"
+      summary: "Listar asignaciones de insumos por estilista y estado"
       tags:
         - "inventario"
       description: "Administración con MFA o Estilista, mediante sesión web."
@@ -6533,6 +7649,8 @@ paths:
             enum:
               - "en_uso"
               - "agotado"
+              - "devuelto"
+              - "perdido"
           description: ""
         -
           name: "pagina"
@@ -6541,94 +7659,10 @@ paths:
             type: "integer"
             minimum: 1
           description: "Página de 30 registros."
+  "/inventario/asignaciones/{idMovimiento}/agotar":
     post:
-      operationId: "post__inventario_asignaciones"
-      summary: "Entregar insumo y descontar stock atómicamente"
-      tags:
-        - "inventario"
-      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
-      security:
-        -
-          sesionWeb: []
-      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
-      responses:
-        "201":
-          description: "Operación correcta"
-          content:
-            "application/json":
-              schema:
-                type: "object"
-                properties:
-                  datos:
-                    "$ref": "#/components/schemas/Asignacion"
-                required:
-                  - "datos"
-        "401":
-          description: "Sesión o token ausente, inválido o expirado."
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
-        "403":
-          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
-        "404":
-          description: "Registro inexistente."
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
-        "409":
-          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
-        "419":
-          description: "CSRF inválido o expirado en una petición web."
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
-        "422":
-          description: "Validación de los datos."
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
-        "429":
-          description: "Demasiados intentos."
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
-        "500":
-          description: "Error interno sin detalles sensibles."
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
-      parameters:
-        -
-          name: "X-XSRF-TOKEN"
-          in: "header"
-          required: false
-          schema:
-            type: "string"
-          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/AsignacionSolicitud"
-  "/inventario/asignaciones/{id}/agotar":
-    post:
-      operationId: "post__inventario_asignaciones_id_agotar"
-      summary: "Marcar entrega como agotada"
+      operationId: "post__inventario_asignaciones_id_ovimiento_agotar"
+      summary: "Marcar asignación como agotada"
       tags:
         - "inventario"
       description: "Administración con MFA o Estilista titular; sesión web."
@@ -6698,7 +7732,185 @@ paths:
                 "$ref": "#/components/schemas/Error"
       parameters:
         -
-          name: "id"
+          name: "idMovimiento"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
+  "/inventario/asignaciones/{idMovimiento}/devolver":
+    post:
+      operationId: "post__inventario_asignaciones_id_ovimiento_devolver"
+      summary: "Registrar devolución de insumo asignado y reponer stock"
+      tags:
+        - "inventario"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    "$ref": "#/components/schemas/Asignacion"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "idMovimiento"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/DevolucionSolicitud"
+  "/inventario/asignaciones/{idMovimiento}/marcar-perdido":
+    post:
+      operationId: "post__inventario_asignaciones_id_ovimiento_marcar_perdido"
+      summary: "Marcar asignación de insumo como perdida"
+      tags:
+        - "inventario"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    "$ref": "#/components/schemas/Asignacion"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "idMovimiento"
           in: "path"
           required: true
           schema:
@@ -6714,7 +7926,7 @@ paths:
   "/fidelizacion/niveles":
     get:
       operationId: "get__fidelizacion_niveles"
-      summary: "Consultar niveles de fidelización y tasa de puntos"
+      summary: "Consultar niveles de fidelización ordenados por puntos mínimos y tasa"
       tags:
         - "fidelizacion"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -6789,9 +8001,9 @@ paths:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/Error"
-    put:
-      operationId: "put__fidelizacion_niveles"
-      summary: "Configurar niveles Glow, Golden y VIP"
+    post:
+      operationId: "post__fidelizacion_niveles"
+      summary: "Crear nivel de fidelización"
       tags:
         - "fidelizacion"
       description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
@@ -6800,7 +8012,7 @@ paths:
           sesionWeb: []
       "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
       responses:
-        "200":
+        "201":
           description: "Operación correcta"
           content:
             "application/json":
@@ -6808,14 +8020,7 @@ paths:
                 type: "object"
                 properties:
                   datos:
-                    type: "array"
-                    items:
-                      "$ref": "#/components/schemas/Nivel"
-                  monto_por_punto:
-                    type: "string"
-                    pattern: "^\\d+\\.\\d{2}$"
-                    examples:
-                      - "60.00"
+                    "$ref": "#/components/schemas/Nivel"
                 required:
                   - "datos"
         "401":
@@ -6879,25 +8084,175 @@ paths:
         content:
           "application/json":
             schema:
-              type: "object"
-              properties:
-                monto_por_punto:
-                  anyOf:
-                    -
-                      type: "number"
-                      minimum: 0
-                      maximum: 9999999999.99
-                    -
-                      type: "string"
-                      pattern: "^\\d+(\\.\\d{1,2})?$"
-                niveles:
-                  type: "array"
-                  items:
-                    "$ref": "#/components/schemas/NivelSolicitud"
-                  minItems: 3
-                  maxItems: 3
-              required:
-                - "niveles"
+              "$ref": "#/components/schemas/NivelSolicitud"
+  "/fidelizacion/niveles/{id}":
+    patch:
+      operationId: "patch__fidelizacion_niveles_id"
+      summary: "Actualizar nivel de fidelización"
+      tags:
+        - "fidelizacion"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    "$ref": "#/components/schemas/Nivel"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/NivelActualizacion"
+    delete:
+      operationId: "delete__fidelizacion_niveles_id"
+      summary: "Eliminar nivel sin citas asociadas (excepto nivel inicial de 0 puntos)"
+      tags:
+        - "fidelizacion"
+      description: "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      security:
+        -
+          sesionWeb: []
+      "x-permisos": "Administración, sesión web con MFA configurado y verificado en la sesión actual."
+      responses:
+        "204":
+          description: "Operación correcta sin cuerpo."
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "X-XSRF-TOKEN"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+          description: "Valor vigente de la cookie XSRF-TOKEN para escrituras por sesión web."
   "/fidelizacion/motivos-descuento":
     get:
       operationId: "get__fidelizacion_motivos_descuento"
@@ -7390,6 +8745,24 @@ schemas:
       ultima_pagina:
         type: "integer"
         minimum: 1
+  TipoDocumento:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        minimum: 1
+      codigo:
+        type: "string"
+        maxLength: 20
+        examples:
+          - "DNI"
+          - "CE"
+          - "PAS"
+      nombre:
+        type: "string"
+        maxLength: 100
+      activo:
+        type: "boolean"
   Persona:
     type: "object"
     properties:
@@ -7402,13 +8775,18 @@ schemas:
       fecha_actualizacion:
         type: "string"
         format: "date-time"
-      dni:
+      id_tipo_documento:
+        type: "integer"
+        minimum: 1
+      tipo_documento:
         anyOf:
           -
-            type: "string"
-            pattern: "^\\d{8}$"
+            "$ref": "#/components/schemas/TipoDocumento"
           -
             type: "null"
+      numero_documento:
+        type: "string"
+        maxLength: 20
       nombre:
         type: "string"
         maxLength: 100
@@ -7499,6 +8877,12 @@ schemas:
   Registro:
     type: "object"
     properties:
+      id_tipo_documento:
+        type: "integer"
+        minimum: 1
+      numero_documento:
+        type: "string"
+        maxLength: 20
       nombre:
         type: "string"
         maxLength: 100
@@ -7512,9 +8896,6 @@ schemas:
             maxLength: 100
           -
             type: "null"
-      dni:
-        type: "string"
-        pattern: "^\\d{8}$"
       telefono:
         anyOf:
           -
@@ -7537,9 +8918,10 @@ schemas:
         writeOnly: true
         description: "Debe incluir mayúsculas, minúsculas y números."
     required:
+      - "id_tipo_documento"
+      - "numero_documento"
       - "nombre"
       - "apellido_paterno"
-      - "dni"
       - "correo"
       - "contrasena"
       - "contrasena_confirmacion"
@@ -7634,8 +9016,6 @@ schemas:
         maximum: 720
       activo:
         type: "boolean"
-      visible_al_publico:
-        type: "boolean"
   ServicioSolicitud:
     type: "object"
     properties:
@@ -7666,12 +9046,31 @@ schemas:
         maximum: 720
       activo:
         type: "boolean"
-      visible_al_publico:
-        type: "boolean"
     required:
       - "nombre"
       - "precio"
       - "duracion_minutos"
+  EstilistaPublica:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        minimum: 1
+      nombre_completo:
+        type: "string"
+        maxLength: 255
+      imagen_url:
+        anyOf:
+          -
+            type: "string"
+            format: "uri-reference"
+          -
+            type: "null"
+      ids_servicios:
+        type: "array"
+        items:
+          type: "integer"
+          minimum: 1
   Disponibilidad:
     type: "object"
     properties:
@@ -7729,6 +9128,13 @@ schemas:
       fecha:
         type: "string"
         format: "date"
+      origen:
+        type: "string"
+        enum:
+          - "web"
+          - "recepcion"
+          - "whatsapp"
+          - "otro"
       servicios:
         type: "array"
         items:
@@ -7777,6 +9183,46 @@ schemas:
             type: "null"
     required:
       - "fecha"
+  NotaServicio:
+    type: "object"
+    properties:
+      descripcion_tratamiento:
+        anyOf:
+          -
+            type: "string"
+            maxLength: 5000
+          -
+            type: "null"
+      observaciones:
+        anyOf:
+          -
+            type: "string"
+            maxLength: 5000
+          -
+            type: "null"
+      fecha_creacion:
+        type: "string"
+        format: "date-time"
+      fecha_actualizacion:
+        type: "string"
+        format: "date-time"
+  NotaServicioSolicitud:
+    type: "object"
+    properties:
+      descripcion_tratamiento:
+        anyOf:
+          -
+            type: "string"
+            maxLength: 5000
+          -
+            type: "null"
+      observaciones:
+        anyOf:
+          -
+            type: "string"
+            maxLength: 5000
+          -
+            type: "null"
   ResultadoServicio:
     type: "object"
     properties:
@@ -7794,6 +9240,12 @@ schemas:
           -
             type: "string"
             maxLength: 2000
+          -
+            type: "null"
+      nota:
+        anyOf:
+          -
+            "$ref": "#/components/schemas/NotaServicioSolicitud"
           -
             type: "null"
     required:
@@ -7871,6 +9323,13 @@ schemas:
       id_servicio:
         type: "integer"
         minimum: 1
+      nombre_servicio:
+        anyOf:
+          -
+            type: "string"
+            maxLength: 255
+          -
+            type: "null"
       id_empleado:
         type: "integer"
         minimum: 1
@@ -7881,16 +9340,6 @@ schemas:
             maxLength: 255
           -
             type: "null"
-      id_nivel:
-        anyOf:
-          -
-            type: "integer"
-            minimum: 1
-          -
-            type: "null"
-      nombre_servicio_acordado:
-        type: "string"
-        maxLength: 255
       precio_lista:
         type: "string"
         pattern: "^\\d+\\.\\d{2}$"
@@ -7901,7 +9350,7 @@ schemas:
         pattern: "^\\d+\\.\\d{2}$"
         examples:
           - "60.00"
-      precio_acordado:
+      precio_final:
         type: "string"
         pattern: "^\\d+\\.\\d{2}$"
         examples:
@@ -7921,7 +9370,7 @@ schemas:
             format: "date-time"
           -
             type: "null"
-      fecha_finalizacion:
+      fecha_fin_real:
         anyOf:
           -
             type: "string"
@@ -7949,21 +9398,10 @@ schemas:
             "$ref": "#/components/schemas/DescuentoManual"
           -
             type: "null"
-  Nota:
-    type: "object"
-    properties:
-      descripcion_tratamiento:
+      nota:
         anyOf:
           -
-            type: "string"
-            maxLength: 5000
-          -
-            type: "null"
-      observaciones:
-        anyOf:
-          -
-            type: "string"
-            maxLength: 5000
+            "$ref": "#/components/schemas/NotaServicio"
           -
             type: "null"
   HistorialCita:
@@ -7976,13 +9414,24 @@ schemas:
         type: "integer"
         minimum: 1
       id_usuario_responsable:
-        type: "integer"
-        minimum: 1
+        anyOf:
+          -
+            type: "integer"
+            minimum: 1
+          -
+            type: "null"
       numero_revision:
         type: "integer"
         minimum: 1
       tipo_cambio:
         type: "string"
+        enum:
+          - "creacion"
+          - "reprogramacion"
+          - "cancelacion"
+          - "cambio_servicio"
+          - "completada"
+          - "no_asistio"
       detalle_cambios:
         type: "object"
       motivo:
@@ -7992,6 +9441,18 @@ schemas:
             maxLength: 2000
           -
             type: "null"
+      fecha_creacion:
+        type: "string"
+        format: "date-time"
+  AnulacionCobro:
+    type: "object"
+    properties:
+      id_usuario:
+        type: "integer"
+        minimum: 1
+      motivo:
+        type: "string"
+        maxLength: 2000
       fecha_creacion:
         type: "string"
         format: "date-time"
@@ -8026,11 +9487,28 @@ schemas:
             maxLength: 255
           -
             type: "null"
-      estado:
+      anulado:
+        type: "boolean"
+      anulacion:
+        anyOf:
+          -
+            "$ref": "#/components/schemas/AnulacionCobro"
+          -
+            type: "null"
+  NivelResumen:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        minimum: 1
+      nombre:
         type: "string"
-        enum:
-          - "registrado"
-          - "anulado"
+        maxLength: 100
+      porcentaje_descuento:
+        type: "string"
+        pattern: "^\\d+\\.\\d{2}$"
+        examples:
+          - "60.00"
   Cita:
     type: "object"
     properties:
@@ -8040,6 +9518,19 @@ schemas:
       id_cliente:
         type: "integer"
         minimum: 1
+      id_nivel:
+        anyOf:
+          -
+            type: "integer"
+            minimum: 1
+          -
+            type: "null"
+      nivel:
+        anyOf:
+          -
+            "$ref": "#/components/schemas/NivelResumen"
+          -
+            type: "null"
       fecha:
         type: "string"
         format: "date"
@@ -8057,15 +9548,13 @@ schemas:
             format: "date-time"
           -
             type: "null"
-      fecha_finalizacion:
-        anyOf:
-          -
-            type: "string"
-            format: "date-time"
-          -
-            type: "null"
       origen:
         type: "string"
+        enum:
+          - "web"
+          - "recepcion"
+          - "whatsapp"
+          - "otro"
       estado:
         type: "string"
         enum:
@@ -8076,13 +9565,6 @@ schemas:
       numero_revision:
         type: "integer"
         minimum: 1
-      motivo_cancelacion:
-        anyOf:
-          -
-            type: "string"
-            maxLength: 2000
-          -
-            type: "null"
       servicios:
         type: "array"
         items:
@@ -8108,12 +9590,6 @@ schemas:
           - "60.00"
       cliente:
         "$ref": "#/components/schemas/Persona"
-      nota:
-        anyOf:
-          -
-            "$ref": "#/components/schemas/Nota"
-          -
-            type: "null"
       historial:
         type: "array"
         items:
@@ -8133,9 +9609,6 @@ schemas:
       id_empleado:
         type: "integer"
         minimum: 1
-      nombre_servicio_acordado:
-        type: "string"
-        maxLength: 255
       precio_lista:
         type: "string"
         pattern: "^\\d+\\.\\d{2}$"
@@ -8146,7 +9619,7 @@ schemas:
         pattern: "^\\d+\\.\\d{2}$"
         examples:
           - "60.00"
-      precio_acordado:
+      precio_final:
         type: "string"
         pattern: "^\\d+\\.\\d{2}$"
         examples:
@@ -8156,9 +9629,31 @@ schemas:
         minimum: 1
       hora_inicio:
         type: "string"
+      fecha_fin_real:
+        anyOf:
+          -
+            type: "string"
+            format: "date-time"
+          -
+            type: "null"
       estado_servicio:
         type: "string"
         const: "realizado"
+      servicio:
+        type: "object"
+        properties:
+          id:
+            type: "integer"
+            minimum: 1
+          nombre:
+            type: "string"
+            maxLength: 255
+      nota:
+        anyOf:
+          -
+            "$ref": "#/components/schemas/NotaServicio"
+          -
+            type: "null"
       cita:
         type: "object"
         properties:
@@ -8168,6 +9663,13 @@ schemas:
           id_cliente:
             type: "integer"
             minimum: 1
+          id_nivel:
+            anyOf:
+              -
+                type: "integer"
+                minimum: 1
+              -
+                type: "null"
           fecha:
             type: "string"
             format: "date"
@@ -8178,49 +9680,29 @@ schemas:
               - "completada"
               - "cancelada"
               - "no_asistio"
-          fecha_finalizacion:
-            anyOf:
-              -
-                type: "string"
-                format: "date-time"
-              -
-                type: "null"
   Cliente:
     type: "object"
     properties:
       id:
         type: "integer"
         minimum: 1
-      fecha_creacion:
-        type: "string"
-        format: "date-time"
-      fecha_actualizacion:
-        type: "string"
-        format: "date-time"
       id_persona:
         type: "integer"
         minimum: 1
-      preferencias:
-        anyOf:
-          -
-            type: "string"
-            maxLength: 2000
-          -
-            type: "null"
-      activo:
-        type: "boolean"
+      fecha_creacion:
+        type: "string"
+        format: "date-time"
       persona:
         "$ref": "#/components/schemas/Persona"
   ClienteSolicitud:
     type: "object"
     properties:
-      dni:
-        anyOf:
-          -
-            type: "string"
-            pattern: "^\\d{8}$"
-          -
-            type: "null"
+      id_tipo_documento:
+        type: "integer"
+        minimum: 1
+      numero_documento:
+        type: "string"
+        maxLength: 20
       nombre:
         type: "string"
         maxLength: 100
@@ -8249,16 +9731,9 @@ schemas:
             maxLength: 255
           -
             type: "null"
-      preferencias:
-        anyOf:
-          -
-            type: "string"
-            maxLength: 2000
-          -
-            type: "null"
-      activo:
-        type: "boolean"
     required:
+      - "id_tipo_documento"
+      - "numero_documento"
       - "nombre"
       - "apellido_paterno"
   Contacto:
@@ -8292,13 +9767,6 @@ schemas:
             maxLength: 255
           -
             type: "null"
-      preferencias:
-        anyOf:
-          -
-            type: "string"
-            maxLength: 2000
-          -
-            type: "null"
   Tramo:
     type: "object"
     properties:
@@ -8321,13 +9789,10 @@ schemas:
       - "dia_semana"
       - "hora_inicio"
       - "hora_fin"
-  Horario:
+  HorarioEstudio:
     type: "object"
     properties:
       id:
-        type: "integer"
-        minimum: 1
-      id_estudio:
         type: "integer"
         minimum: 1
       dia_semana:
@@ -8342,7 +9807,68 @@ schemas:
         type: "string"
         examples:
           - "22:00:00"
-  Jornada:
+  CierreEstudio:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        minimum: 1
+      fecha:
+        type: "string"
+        format: "date"
+      hora_inicio:
+        anyOf:
+          -
+            type: "string"
+            examples:
+              - "10:00:00"
+          -
+            type: "null"
+      hora_fin:
+        anyOf:
+          -
+            type: "string"
+            examples:
+              - "14:00:00"
+          -
+            type: "null"
+      motivo:
+        type: "string"
+        maxLength: 255
+      fecha_creacion:
+        type: "string"
+        format: "date-time"
+  CierreEstudioSolicitud:
+    type: "object"
+    properties:
+      fecha:
+        type: "string"
+        format: "date"
+      hora_inicio:
+        anyOf:
+          -
+            type: "string"
+            pattern: "^\\d{2}:\\d{2}$"
+            examples:
+              - "10:00"
+          -
+            type: "null"
+      hora_fin:
+        anyOf:
+          -
+            type: "string"
+            pattern: "^\\d{2}:\\d{2}$"
+            examples:
+              - "10:00"
+          -
+            type: "null"
+      motivo:
+        type: "string"
+        maxLength: 255
+    required:
+      - "fecha"
+      - "motivo"
+  HorarioEmpleado:
     type: "object"
     properties:
       id:
@@ -8363,36 +9889,87 @@ schemas:
         type: "string"
         examples:
           - "22:00:00"
+  AusenciaEmpleado:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        minimum: 1
+      id_empleado:
+        type: "integer"
+        minimum: 1
+      fecha_inicio:
+        type: "string"
+        format: "date-time"
+      fecha_fin:
+        type: "string"
+        format: "date-time"
+      motivo:
+        type: "string"
+        maxLength: 255
+      fecha_creacion:
+        type: "string"
+        format: "date-time"
+  AusenciaEmpleadoSolicitud:
+    type: "object"
+    properties:
+      fecha_inicio:
+        type: "string"
+        format: "date-time"
+      fecha_fin:
+        type: "string"
+        format: "date-time"
+      motivo:
+        type: "string"
+        maxLength: 255
+    required:
+      - "fecha_inicio"
+      - "fecha_fin"
+      - "motivo"
   Empleado:
     type: "object"
     properties:
       id:
         type: "integer"
         minimum: 1
-      cargo:
-        type: "string"
-        maxLength: 255
       activo:
         type: "boolean"
       admite_reservas:
         type: "boolean"
+      imagen_url:
+        anyOf:
+          -
+            type: "string"
+            format: "uri-reference"
+          -
+            type: "null"
       cuenta:
         "$ref": "#/components/schemas/Perfil"
-      jornada:
+      horarios:
         type: "array"
         items:
-          "$ref": "#/components/schemas/Jornada"
+          "$ref": "#/components/schemas/HorarioEmpleado"
       servicios:
         type: "array"
         items:
           "$ref": "#/components/schemas/Servicio"
-      asignaciones:
+      ausencias:
         type: "array"
         items:
-          "$ref": "#/components/schemas/Asignacion"
+          "$ref": "#/components/schemas/AusenciaEmpleado"
+      entregas:
+        type: "array"
+        items:
+          "$ref": "#/components/schemas/EntregaInsumo"
   EmpleadoSolicitud:
     type: "object"
     properties:
+      id_tipo_documento:
+        type: "integer"
+        minimum: 1
+      numero_documento:
+        type: "string"
+        maxLength: 20
       nombre:
         type: "string"
         maxLength: 100
@@ -8404,13 +9981,6 @@ schemas:
           -
             type: "string"
             maxLength: 100
-          -
-            type: "null"
-      dni:
-        anyOf:
-          -
-            type: "string"
-            pattern: "^\\d{8}$"
           -
             type: "null"
       telefono:
@@ -8430,9 +10000,6 @@ schemas:
           - "administracion"
           - "recepcion"
           - "estilista"
-      cargo:
-        type: "string"
-        maxLength: 255
       admite_reservas:
         type: "boolean"
       contrasena:
@@ -8441,15 +10008,22 @@ schemas:
         writeOnly: true
         description: "Debe incluir mayúsculas, minúsculas y números."
     required:
+      - "id_tipo_documento"
+      - "numero_documento"
       - "nombre"
       - "apellido_paterno"
       - "correo"
       - "rol"
-      - "cargo"
       - "contrasena"
   EmpleadoActualizacion:
     type: "object"
     properties:
+      id_tipo_documento:
+        type: "integer"
+        minimum: 1
+      numero_documento:
+        type: "string"
+        maxLength: 20
       nombre:
         type: "string"
         maxLength: 100
@@ -8478,9 +10052,6 @@ schemas:
             maxLength: 255
           -
             type: "null"
-      cargo:
-        type: "string"
-        maxLength: 255
       activo:
         type: "boolean"
       admite_reservas:
@@ -8542,16 +10113,19 @@ schemas:
       fecha_cobro:
         type: "string"
         format: "date-time"
-      estado:
-        type: "string"
-        enum:
-          - "registrado"
-          - "anulado"
       referencia_pago:
         anyOf:
           -
             type: "string"
             maxLength: 255
+          -
+            type: "null"
+      anulado:
+        type: "boolean"
+      anulacion:
+        anyOf:
+          -
+            "$ref": "#/components/schemas/AnulacionCobro"
           -
             type: "null"
       metodo:
@@ -8691,13 +10265,6 @@ schemas:
       id_usuario_creador:
         type: "integer"
         minimum: 1
-      id_asignacion:
-        anyOf:
-          -
-            type: "integer"
-            minimum: 1
-          -
-            type: "null"
       tipo_movimiento:
         type: "string"
         enum:
@@ -8707,9 +10274,6 @@ schemas:
           - "ajuste"
       variacion_cantidad:
         type: "integer"
-      existencias_antes:
-        type: "integer"
-        minimum: 0
       existencias_despues:
         type: "integer"
         minimum: 0
@@ -8745,7 +10309,10 @@ schemas:
   Asignacion:
     type: "object"
     properties:
-      id:
+      id_movimiento:
+        type: "integer"
+        minimum: 1
+      id_entrega:
         type: "integer"
         minimum: 1
       id_empleado:
@@ -8765,11 +10332,27 @@ schemas:
         enum:
           - "en_uso"
           - "agotado"
-      fecha_agotamiento:
+          - "devuelto"
+          - "perdido"
+      fecha_cierre:
         anyOf:
           -
             type: "string"
             format: "date-time"
+          -
+            type: "null"
+      id_movimiento_devolucion:
+        anyOf:
+          -
+            type: "integer"
+            minimum: 1
+          -
+            type: "null"
+      cantidad_devuelta:
+        anyOf:
+          -
+            type: "integer"
+            minimum: 1
           -
             type: "null"
       insumo:
@@ -8783,40 +10366,101 @@ schemas:
           nombre_completo:
             type: "string"
             maxLength: 255
-  AsignacionSolicitud:
+  EntregaItemSolicitud:
+    type: "object"
+    properties:
+      id_insumo:
+        type: "integer"
+        minimum: 1
+      cantidad:
+        type: "integer"
+        minimum: 1
+    required:
+      - "id_insumo"
+      - "cantidad"
+  EntregaSolicitud:
     type: "object"
     properties:
       id_empleado:
         type: "integer"
         minimum: 1
-      id_insumo:
-        type: "integer"
-        minimum: 1
-      cantidad_entregada:
-        type: "integer"
-        minimum: 1
+      observacion:
+        anyOf:
+          -
+            type: "string"
+            maxLength: 255
+          -
+            type: "null"
+      items:
+        type: "array"
+        items:
+          "$ref": "#/components/schemas/EntregaItemSolicitud"
+        minItems: 1
+        maxItems: 50
     required:
       - "id_empleado"
-      - "id_insumo"
-      - "cantidad_entregada"
+      - "items"
+  EntregaInsumo:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        minimum: 1
+      id_empleado:
+        type: "integer"
+        minimum: 1
+      id_usuario_creador:
+        type: "integer"
+        minimum: 1
+      observacion:
+        anyOf:
+          -
+            type: "string"
+            maxLength: 255
+          -
+            type: "null"
+      fecha_creacion:
+        type: "string"
+        format: "date-time"
+      empleado:
+        type: "object"
+        properties:
+          id:
+            type: "integer"
+            minimum: 1
+          nombre_completo:
+            type: "string"
+            maxLength: 255
+      asignaciones:
+        type: "array"
+        items:
+          "$ref": "#/components/schemas/Asignacion"
+  DevolucionSolicitud:
+    type: "object"
+    properties:
+      cantidad:
+        anyOf:
+          -
+            type: "integer"
+            minimum: 1
+          -
+            type: "null"
+      motivo:
+        anyOf:
+          -
+            type: "string"
+            maxLength: 2000
+          -
+            type: "null"
   Nivel:
     type: "object"
     properties:
       id:
         type: "integer"
         minimum: 1
-      codigo:
-        type: "string"
-        enum:
-          - "glow"
-          - "golden"
-          - "vip"
       nombre:
         type: "string"
-        maxLength: 255
-      orden:
-        type: "integer"
-        minimum: 1
+        maxLength: 100
       puntos_minimos:
         type: "integer"
         minimum: 0
@@ -8830,15 +10474,33 @@ schemas:
   NivelSolicitud:
     type: "object"
     properties:
-      codigo:
-        type: "string"
-        enum:
-          - "glow"
-          - "golden"
-          - "vip"
       nombre:
         type: "string"
-        maxLength: 255
+        maxLength: 100
+      puntos_minimos:
+        type: "integer"
+        minimum: 1
+      porcentaje_descuento:
+        anyOf:
+          -
+            type: "number"
+            minimum: 0
+            maximum: 9999999999.99
+          -
+            type: "string"
+            pattern: "^\\d+(\\.\\d{1,2})?$"
+      activo:
+        type: "boolean"
+    required:
+      - "nombre"
+      - "puntos_minimos"
+      - "porcentaje_descuento"
+  NivelActualizacion:
+    type: "object"
+    properties:
+      nombre:
+        type: "string"
+        maxLength: 100
       puntos_minimos:
         type: "integer"
         minimum: 0
@@ -8853,12 +10515,6 @@ schemas:
             pattern: "^\\d+(\\.\\d{1,2})?$"
       activo:
         type: "boolean"
-    required:
-      - "codigo"
-      - "nombre"
-      - "puntos_minimos"
-      - "porcentaje_descuento"
-      - "activo"
   MotivoDescuento:
     type: "object"
     properties:
@@ -8952,11 +10608,9 @@ schemas:
               id:
                 type: "integer"
                 minimum: 1
-              codigo:
-                type: "string"
               nombre:
                 type: "string"
-                maxLength: 255
+                maxLength: 100
               puntos_minimos:
                 type: "integer"
                 minimum: 0
@@ -8985,23 +10639,29 @@ schemas:
         type: "array"
         items:
           "$ref": "#/components/schemas/MovimientoPuntos"
+  CanalNotificacion:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        minimum: 1
+      codigo:
+        type: "string"
+        enum:
+          - "correo"
+          - "whatsapp"
+          - "sms"
+      nombre:
+        type: "string"
+        maxLength: 100
+      activo:
+        type: "boolean"
   ConfiguracionEstudio:
     type: "object"
     properties:
       id:
         type: "integer"
         minimum: 1
-      nombre_estudio:
-        type: "string"
-        maxLength: 255
-      canal_notificacion:
-        anyOf:
-          -
-            type: "string"
-            enum:
-              - "correo"
-          -
-            type: "null"
       anticipacion_recordatorio_min:
         type: "integer"
         minimum: 1
@@ -9011,23 +10671,38 @@ schemas:
         pattern: "^\\d+\\.\\d{2}$"
         examples:
           - "60.00"
-  Notificaciones:
+  NotificacionesConfig:
     type: "object"
     properties:
-      canal_notificacion:
-        anyOf:
-          -
-            type: "string"
-            enum:
-              - "correo"
-          -
-            type: "null"
       anticipacion_recordatorio_min:
         type: "integer"
         minimum: 1
         maximum: 10080
+      canales:
+        type: "array"
+        items:
+          "$ref": "#/components/schemas/CanalNotificacion"
+  NotificacionesSolicitud:
+    type: "object"
+    properties:
+      anticipacion_recordatorio_min:
+        type: "integer"
+        minimum: 1
+        maximum: 10080
+      canales:
+        type: "array"
+        items:
+          type: "object"
+          properties:
+            id:
+              type: "integer"
+              minimum: 1
+            activo:
+              type: "boolean"
+          required:
+            - "id"
+            - "activo"
     required:
-      - "canal_notificacion"
       - "anticipacion_recordatorio_min"
   Resumen:
     type: "object"

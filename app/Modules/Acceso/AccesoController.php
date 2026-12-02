@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Cliente;
 use App\Models\Persona;
 use App\Models\Rol;
+use App\Models\TipoDocumento;
 use App\Models\User;
+use App\Support\Documento;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,37 +17,46 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
-use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
-use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
-use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
-use Laravel\Fortify\Fortify;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AccesoController extends Controller
 {
+    public function tiposDocumento()
+    {
+        return ['datos' => TipoDocumento::where('activo', true)->orderBy('id')->get()];
+    }
+
     public function registro(Request $r)
     {
         $d = $r->validate([
+            'id_tipo_documento' => 'required|integer|exists:tipos_documento,id',
+            'numero_documento' => 'required|string|max:20',
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
-            'dni' => 'required|digits:8',
             'correo' => 'required|email|max:255|unique:usuarios,correo',
             'telefono' => 'nullable|string|max:30',
             'contrasena' => ['required', 'confirmed:contrasena_confirmacion', PasswordRule::min(10)->mixedCase()->numbers()],
         ]);
-        $u = DB::transaction(function () use ($d) {
-            $p = Persona::where('dni', $d['dni'])->lockForUpdate()->first();
-            abort_if($p && ($p->usuario || ! $p->cliente), 409, 'El DNI ya está vinculado.');
+        $tipo = Documento::resolverTipo((int) $d['id_tipo_documento']);
+        $numero = Documento::validarFormato($tipo, $d['numero_documento']);
+
+        $u = DB::transaction(function () use ($d, $tipo, $numero) {
+            $p = Persona::where('id_tipo_documento', $tipo->id)
+                ->where('numero_documento', $numero)
+                ->lockForUpdate()
+                ->first();
+            abort_if($p && ($p->usuario || ! $p->cliente), 409, 'El documento ya está vinculado a otra cuenta.');
             $p ??= Persona::create([
-                'dni' => $d['dni'],
+                'id_tipo_documento' => $tipo->id,
+                'numero_documento' => $numero,
                 'nombre' => $d['nombre'],
                 'apellido_paterno' => $d['apellido_paterno'],
                 'apellido_materno' => $d['apellido_materno'] ?? null,
                 'telefono' => $d['telefono'] ?? null,
                 'correo_contacto' => mb_strtolower($d['correo']),
             ]);
-            Cliente::firstOrCreate(['id_persona' => $p->id], ['activo' => true]);
+            Cliente::firstOrCreate(['id_persona' => $p->id]);
             $u = User::create([
                 'correo' => mb_strtolower($d['correo']),
                 'contrasena' => $d['contrasena'],
@@ -53,7 +64,7 @@ class AccesoController extends Controller
             ]);
             $u->roles()->attach(Rol::where('codigo', 'cliente')->value('id'));
 
-            return $u->load(['persona.cliente', 'roles', 'empleado']);
+            return $u->load(['persona.tipoDocumento', 'persona.cliente', 'roles', 'empleado', 'autenticacionDosFactores']);
         }, 3);
 
         return response()->json(['datos' => $u->perfil()], 201);
@@ -62,9 +73,10 @@ class AccesoController extends Controller
     private function credenciales(Request $r): User
     {
         $d = $r->validate(['correo' => 'required|email', 'contrasena' => 'required|string']);
-        $u = User::with(['persona.cliente', 'roles', 'empleado'])->where('correo', mb_strtolower($d['correo']))->first();
-        $clienteActivo = ! $u?->es('cliente') || ($u->persona?->cliente?->activo ?? false);
-        if (! $u || ! Hash::check($d['contrasena'], $u->contrasena) || ! $u->activo || ($u->empleado && ! $u->empleado->activo) || ! $clienteActivo) {
+        $u = User::with(['persona.tipoDocumento', 'persona.cliente', 'roles', 'empleado', 'autenticacionDosFactores'])
+            ->where('correo', mb_strtolower($d['correo']))
+            ->first();
+        if (! $u || ! Hash::check($d['contrasena'], $u->contrasena) || ! $u->activo || ($u->empleado && ! $u->empleado->activo)) {
             throw ValidationException::withMessages(['correo' => ['Credenciales inválidas o cuenta inactiva.']]);
         }
 
@@ -77,9 +89,11 @@ class AccesoController extends Controller
         Auth::guard('web')->login($u);
         $r->session()->regenerate();
         $r->session()->forget('mfa_usuario');
-        $r->session()->put('version_sesion', $u->version_sesion);
 
-        return ['datos' => $u->perfil(), 'requiere_segundo_factor' => $u->es('administracion') || (bool) $u->fecha_confirmacion_mfa];
+        return [
+            'datos' => $u->perfil(),
+            'requiere_segundo_factor' => $u->es('administracion') || $u->tieneSegundoFactorConfirmado(),
+        ];
     }
 
     public function cerrar(Request $r)
@@ -128,11 +142,16 @@ class AccesoController extends Controller
             'token' => 'required|string',
             'contrasena' => ['required', 'confirmed:contrasena_confirmacion', PasswordRule::min(10)->mixedCase()->numbers()],
         ]);
-        $status = DB::transaction(function () use ($d, $r) {
-            DB::table('codigos_restablecimiento')->where('correo', mb_strtolower($d['correo']))->lockForUpdate()->first();
+        $correo = mb_strtolower($d['correo']);
+        $usuario = User::where('correo', $correo)->where('activo', true)->first();
+
+        $status = DB::transaction(function () use ($d, $r, $correo, $usuario) {
+            if ($usuario) {
+                DB::table('codigos_restablecimiento')->where('id_usuario', $usuario->id)->lockForUpdate()->first();
+            }
 
             return Password::reset([
-                'correo' => mb_strtolower($d['correo']),
+                'correo' => $correo,
                 'token' => $d['token'],
                 'password' => $d['contrasena'],
                 'password_confirmation' => $r->contrasena_confirmacion,
@@ -141,49 +160,54 @@ class AccesoController extends Controller
                 DB::transaction(function () use ($u, $password) {
                     $actual = User::lockForUpdate()->findOrFail($u->id);
                     abort_unless($actual->activo && $actual->correo === $u->correo, 422, 'La cuenta cambió; solicite un enlace nuevo.');
-                    $actual->forceFill(['contrasena' => $password, 'version_sesion' => $actual->version_sesion + 1])->save();
+                    $actual->forceFill(['contrasena' => $password])->save();
+                    DB::table('sessions')->where('user_id', $actual->id)->delete();
                     $actual->tokens()->delete();
                 });
                 event(new PasswordReset($u));
             });
         }, 3);
+
         if ($status !== Password::PasswordReset) {
+            if ($usuario) {
+                $repo = Password::broker()->getRepository();
+                if ($repo instanceof RepositorioRestablecimiento) {
+                    $repo->registrarIntentoFallido($usuario->id);
+                }
+            }
             throw ValidationException::withMessages(['token' => ['El enlace es inválido o ha expirado.']]);
         }
 
         return ['mensaje' => 'Contraseña restablecida. Inicie sesión nuevamente.'];
     }
 
-    public function activar(Request $r, EnableTwoFactorAuthentication $activar)
+    public function activar(Request $r, ServicioSegundoFactor $mfa)
     {
         $r->validate(['contrasena' => 'required|string']);
         abort_unless(Hash::check($r->contrasena, $r->user()->contrasena), 422, 'Contraseña inválida.');
-        DB::transaction(function () use ($r, $activar) {
-            $u = User::lockForUpdate()->findOrFail($r->user()->id);
-            abort_if($u->fecha_confirmacion_mfa, 409, 'El segundo factor ya está configurado.');
-            $activar($u);
+        DB::transaction(function () use ($r, $mfa) {
+            $u = User::with('autenticacionDosFactores')->lockForUpdate()->findOrFail($r->user()->id);
+            abort_if($u->tieneSegundoFactorConfirmado(), 409, 'El segundo factor ya está configurado.');
+            $mfa->activar($u);
         });
 
         return ['mensaje' => 'Escanee el QR y confirme un código TOTP.'];
     }
 
-    public function qr(Request $r)
+    public function qr(Request $r, ServicioSegundoFactor $mfa)
     {
-        abort_unless($r->user()->secreto_segundo_factor, 409, 'Primero active el segundo factor.');
-        abort_if($r->user()->fecha_confirmacion_mfa, 409, 'El segundo factor ya está confirmado.');
+        $u = $r->user()->load('autenticacionDosFactores');
 
-        return response()->json(['datos' => ['svg' => $r->user()->twoFactorQrCodeSvg()]], 200, ['Cache-Control' => 'no-store']);
+        return response()->json(['datos' => ['svg' => $mfa->qrSvg($u)]], 200, ['Cache-Control' => 'no-store']);
     }
 
-    public function confirmar(Request $r, ConfirmTwoFactorAuthentication $confirmar)
+    public function confirmar(Request $r, ServicioSegundoFactor $mfa)
     {
         $r->validate(['codigo' => 'required|string|digits:6']);
-        $codes = DB::transaction(function () use ($r, $confirmar) {
+        $codes = DB::transaction(function () use ($r, $mfa) {
             $u = User::lockForUpdate()->findOrFail($r->user()->id);
-            abort_if($u->fecha_confirmacion_mfa, 409, 'El segundo factor ya está confirmado.');
-            $confirmar($u, $r->codigo);
 
-            return $u->recoveryCodes();
+            return $mfa->confirmar($u, $r->codigo);
         });
         $r->session()->regenerate();
         $r->session()->put('mfa_usuario', $r->user()->id);
@@ -191,25 +215,75 @@ class AccesoController extends Controller
         return response()->json(['datos' => ['codigos_recuperacion' => $codes]], 200, ['Cache-Control' => 'no-store']);
     }
 
-    public function verificar(Request $r, TwoFactorAuthenticationProvider $provider)
+    public function verificar(Request $r, ServicioSegundoFactor $mfa)
     {
         $r->validate([
             'codigo' => 'required_without:codigo_recuperacion|nullable|digits:6',
             'codigo_recuperacion' => 'required_without:codigo|nullable|string|max:100',
         ]);
-        DB::transaction(function () use ($r, $provider) {
+        DB::transaction(function () use ($r, $mfa) {
             $u = User::lockForUpdate()->findOrFail($r->user()->id);
-            abort_unless($u->fecha_confirmacion_mfa, 409, 'Configure el segundo factor primero.');
-            if ($r->filled('codigo_recuperacion')) {
-                abort_unless(in_array($r->codigo_recuperacion, $u->recoveryCodes(), true), 422, 'Código inválido.');
-                $u->replaceRecoveryCode($r->codigo_recuperacion);
-            } else {
-                abort_unless($provider->verify(Fortify::currentEncrypter()->decrypt($u->secreto_segundo_factor), $r->codigo), 422, 'Código inválido o ya utilizado.');
-            }
+            $mfa->verificar($u, $r->codigo, $r->codigo_recuperacion);
         });
         $r->session()->regenerate();
         $r->session()->put('mfa_usuario', $r->user()->id);
 
         return ['mensaje' => 'Segundo factor verificado.'];
+    }
+
+    public function regenerarCodigos(Request $r, ServicioSegundoFactor $mfa)
+    {
+        $r->validate(['contrasena' => 'required|string']);
+        abort_unless(Hash::check($r->contrasena, $r->user()->contrasena), 422, 'Contraseña inválida.');
+        $codes = DB::transaction(function () use ($r, $mfa) {
+            $u = User::lockForUpdate()->findOrFail($r->user()->id);
+
+            return $mfa->regenerarCodigos($u);
+        });
+
+        return response()->json(['datos' => ['codigos_recuperacion' => $codes]], 200, ['Cache-Control' => 'no-store']);
+    }
+
+    public function cambiarContrasena(Request $r)
+    {
+        $d = $r->validate([
+            'contrasena_actual' => 'required|string',
+            'contrasena' => ['required', 'confirmed:contrasena_confirmacion', PasswordRule::min(10)->mixedCase()->numbers()],
+        ]);
+        $usuario = $r->user();
+        if (! Hash::check($d['contrasena_actual'], $usuario->contrasena)) {
+            throw ValidationException::withMessages(['contrasena_actual' => ['La contraseña actual es incorrecta.']]);
+        }
+        if (Hash::check($d['contrasena'], $usuario->contrasena)) {
+            throw ValidationException::withMessages(['contrasena' => ['La nueva contraseña debe ser distinta a la actual.']]);
+        }
+
+        $tokenActualId = $usuario->currentAccessToken() instanceof PersonalAccessToken
+            ? $usuario->currentAccessToken()->id
+            : null;
+        $sesionActualId = $r->hasSession() ? $r->session()->getId() : null;
+
+        DB::transaction(function () use ($usuario, $d, $tokenActualId, $sesionActualId) {
+            $actual = User::lockForUpdate()->findOrFail($usuario->id);
+            $actual->forceFill(['contrasena' => $d['contrasena']])->save();
+
+            $sessions = DB::table('sessions')->where('user_id', $actual->id);
+            if ($sesionActualId !== null) {
+                $sessions->where('id', '!=', $sesionActualId);
+            }
+            $sessions->delete();
+
+            $tokens = $actual->tokens();
+            if ($tokenActualId !== null) {
+                $tokens->where('id', '!=', $tokenActualId);
+            }
+            $tokens->delete();
+        }, 3);
+
+        if ($r->hasSession()) {
+            $r->session()->regenerate();
+        }
+
+        return ['mensaje' => 'Contraseña actualizada correctamente.'];
     }
 }

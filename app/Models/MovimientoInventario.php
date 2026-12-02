@@ -16,7 +16,6 @@ class MovimientoInventario extends Model
     {
         return [
             'variacion_cantidad' => 'integer',
-            'existencias_antes' => 'integer',
             'existencias_despues' => 'integer',
             'fecha_creacion' => 'datetime',
         ];
@@ -32,8 +31,13 @@ class MovimientoInventario extends Model
         return $this->belongsTo(User::class, 'id_usuario_creador');
     }
 
-    public function asignacion()
+    public function asignacionSalida()
     {
-        return $this->belongsTo(AsignacionInsumo::class, 'id_asignacion');
+        return $this->hasOne(AsignacionInsumo::class, 'id_movimiento');
+    }
+
+    public function asignacionDevolucion()
+    {
+        return $this->hasOne(AsignacionInsumo::class, 'id_movimiento_devolucion');
     }
 }

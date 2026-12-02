@@ -11,4 +11,9 @@ class HorarioEstudio extends Model
     protected $guarded = ['id'];
 
     public $timestamps = false;
+
+    protected function casts(): array
+    {
+        return ['dia_semana' => 'integer'];
+    }
 }

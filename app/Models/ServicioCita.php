@@ -15,6 +15,8 @@ class ServicioCita extends Model
         'monto_descuento_automatico' => '0.00',
     ];
 
+    protected $appends = ['precio_final'];
+
     public $timestamps = false;
 
     protected function casts(): array
@@ -22,11 +24,21 @@ class ServicioCita extends Model
         return [
             'precio_lista' => 'decimal:2',
             'monto_descuento_automatico' => 'decimal:2',
-            'precio_acordado' => 'decimal:2',
             'duracion_minutos' => 'integer',
             'fecha_inicio_real' => 'immutable_datetime',
-            'fecha_finalizacion' => 'immutable_datetime',
+            'fecha_fin_real' => 'immutable_datetime',
         ];
+    }
+
+    public function getPrecioFinalAttribute(): string
+    {
+        $lista = (float) $this->precio_lista;
+        $auto = (float) $this->monto_descuento_automatico;
+        $manual = $this->relationLoaded('descuentoManual')
+            ? (float) ($this->descuentoManual?->monto ?? 0)
+            : (float) ($this->descuentoManual()->value('monto') ?? 0);
+
+        return number_format(max(0.0, round($lista - $auto - $manual, 2)), 2, '.', '');
     }
 
     public function cita()
@@ -44,13 +56,13 @@ class ServicioCita extends Model
         return $this->belongsTo(Empleado::class, 'id_empleado');
     }
 
-    public function nivel()
-    {
-        return $this->belongsTo(NivelFidelizacion::class, 'id_nivel');
-    }
-
     public function descuentoManual()
     {
-        return $this->hasOne(DescuentoManualCita::class, 'id_servicio_cita');
+        return $this->hasOne(DescuentoManualServicio::class, 'id_servicio_cita');
+    }
+
+    public function nota()
+    {
+        return $this->hasOne(NotaServicio::class, 'id_servicio_cita');
     }
 }

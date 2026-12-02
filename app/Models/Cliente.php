@@ -10,18 +10,11 @@ class Cliente extends Model
 
     protected $guarded = ['id'];
 
-    protected $attributes = ['activo' => true];
-
     public const CREATED_AT = 'fecha_creacion';
 
-    public const UPDATED_AT = 'fecha_actualizacion';
+    public const UPDATED_AT = null;
 
     public $timestamps = true;
-
-    protected function casts(): array
-    {
-        return ['activo' => 'boolean'];
-    }
 
     public function persona()
     {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Cobro extends Model
@@ -10,7 +11,7 @@ class Cobro extends Model
 
     protected $guarded = ['id'];
 
-    protected $attributes = ['estado' => 'registrado'];
+    protected $appends = ['anulado'];
 
     public $timestamps = false;
 
@@ -20,6 +21,23 @@ class Cobro extends Model
             'importe' => 'decimal:2',
             'fecha_cobro' => 'datetime',
         ];
+    }
+
+    public function getAnuladoAttribute(): bool
+    {
+        return $this->relationLoaded('anulacion')
+            ? $this->anulacion !== null
+            : $this->anulacion()->exists();
+    }
+
+    public function scopeVigentes(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('anulacion');
+    }
+
+    public function scopeAnulados(Builder $query): Builder
+    {
+        return $query->whereHas('anulacion');
     }
 
     public function cita()
@@ -35,6 +53,11 @@ class Cobro extends Model
     public function creador()
     {
         return $this->belongsTo(User::class, 'id_usuario_creador');
+    }
+
+    public function anulacion()
+    {
+        return $this->hasOne(AnulacionCobro::class, 'id_cobro');
     }
 
     public function movimientosPuntos()

@@ -16,21 +16,35 @@ use App\Models\NivelFidelizacion;
 use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\Servicio;
+use App\Models\TipoDocumento;
 use App\Models\User;
 use App\Modules\Agenda\AgendaService;
 use App\Modules\Agenda\Disponibilidad;
 use App\Modules\Caja\CajaService;
+use App\Modules\Fidelizacion\FidelizacionService;
 use App\Modules\Inventario\InventarioService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 class DatosPruebaSeeder extends Seeder
 {
     private array $accesos;
+
+    private int $idTipoDni;
+
+    private const CUENTAS_PREDETERMINADAS = [
+        'admin' => ['correo' => 'admin@milibrows.test', 'contrasena' => 'MiliBrows2026', 'rol' => 'administracion', 'nombre' => 'Milagros Quispe Salazar'],
+        'recepcionista' => ['correo' => 'recepcionista@milibrows.test', 'contrasena' => 'MiliBrows2026', 'rol' => 'recepcion', 'nombre' => 'Valeria Paredes Cruz'],
+        'estilista_mariana' => ['correo' => 'mariana@milibrows.test', 'contrasena' => 'MiliBrows2026', 'rol' => 'estilista', 'nombre' => 'Mariana Torres'],
+        'estilista_camila' => ['correo' => 'camila@milibrows.test', 'contrasena' => 'MiliBrows2026', 'rol' => 'estilista', 'nombre' => 'Camila Rojas'],
+        'estilista_lucia' => ['correo' => 'lucia@milibrows.test', 'contrasena' => 'MiliBrows2026', 'rol' => 'estilista', 'nombre' => 'Lucía García'],
+        'cliente_glow' => ['correo' => 'sara@milibrows.test', 'contrasena' => 'MiliBrows2026', 'rol' => 'cliente', 'nivel' => 'Glow', 'nombre' => 'Sara Paredes Lozano'],
+        'cliente_golden' => ['correo' => 'teresa@milibrows.test', 'contrasena' => 'MiliBrows2026', 'rol' => 'cliente', 'nivel' => 'Golden', 'nombre' => 'Teresa Mendoza Vega'],
+        'cliente_vip' => ['correo' => 'maria@milibrows.test', 'contrasena' => 'MiliBrows2026', 'rol' => 'cliente', 'nivel' => 'VIP', 'nombre' => 'María López Chávez'],
+    ];
 
     public function run(): void
     {
@@ -40,28 +54,29 @@ class DatosPruebaSeeder extends Seeder
 
         $archivo = storage_path('app/private/datos-prueba.json');
         $this->accesos = File::exists($archivo) ? json_decode(File::get($archivo), true, 512, JSON_THROW_ON_ERROR) : [];
-        foreach (['admin' => 'administracion', 'recepcion' => 'recepcion', 'estilista1' => 'estilista', 'estilista2' => 'estilista', 'cliente1' => 'cliente', 'cliente2' => 'cliente'] as $cuenta => $rol) {
-            $correo = $cuenta.'.demo@milibrows.test';
+        foreach (self::CUENTAS_PREDETERMINADAS as $cuenta => $defecto) {
             if (! isset($this->accesos[$cuenta])) {
-                if (User::where('correo', $correo)->exists()) {
-                    throw new RuntimeException('Ya existe '.$correo.' sin credenciales DEMO locales; no se modificó su contraseña.');
-                }
-                $this->accesos[$cuenta] = ['correo' => $correo, 'contrasena' => Str::password(18), 'rol' => $rol];
+                $this->accesos[$cuenta] = $defecto;
             }
         }
         File::ensureDirectoryExists(dirname($archivo));
-        File::put($archivo, json_encode($this->accesos, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), true);
+        File::put($archivo, json_encode($this->accesos, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n", true);
 
         DB::transaction(function () {
             ConfiguracionEstudio::lockForUpdate()->findOrFail(1);
-            $admin = $this->cuenta('admin', 'Admin', 'Demo');
-            $recepcion = $this->cuenta('recepcion', 'Recepción', 'Demo');
-            $e1 = $this->cuenta('estilista1', 'Mariana', 'Torres')->empleado;
-            $e2 = $this->cuenta('estilista2', 'Camila', 'Rojas')->empleado;
-            $ana = $this->cuenta('cliente1', 'Ana', 'García', null, '90000001')->persona->cliente;
-            $lucia = $this->cuenta('cliente2', 'Lucía', 'Mendoza', null, '90000002')->persona->cliente;
-            $valeria = $this->ficha('Valeria', 'Flores', '90000003');
-            $this->ficha('Daniela', 'Vargas', '90000004');
+            $this->idTipoDni = TipoDocumento::where('codigo', 'DNI')->sole()->id;
+
+            $admin = $this->cuenta('admin', 'Milagros', 'Quispe', 'Salazar', '70000101', '987650101');
+            $recepcion = $this->cuenta('recepcionista', 'Valeria', 'Paredes', 'Cruz', '70000102', '987650102');
+            $mariana = $this->cuenta('estilista_mariana', 'Mariana', 'Torres', null, '70000103', '987650103')->empleado;
+            $camila = $this->cuenta('estilista_camila', 'Camila', 'Rojas', null, '70000104', '987650104')->empleado;
+            $lucia = $this->cuenta('estilista_lucia', 'Lucía', 'García', null, '70000105', '987650105')->empleado;
+
+            $sara = $this->cuenta('cliente_glow', 'Sara', 'Paredes', 'Lozano', '70000001', '987650001')->persona->cliente;
+            $teresa = $this->cuenta('cliente_golden', 'Teresa', 'Mendoza', 'Vega', '70000002', '987650002')->persona->cliente;
+            $maria = $this->cuenta('cliente_vip', 'María', 'López', 'Chávez', '70000003', '987650003')->persona->cliente;
+            $claudia = $this->ficha('Claudia', 'Flores', '70000004');
+            $this->ficha('Daniela', 'Vargas', '70000005');
 
             foreach (['Promoción del mes', 'Cortesía del estudio', 'Cumpleaños'] as $motivo) {
                 MotivoDescuento::firstOrCreate(['nombre' => $motivo], ['activo' => true]);
@@ -69,63 +84,71 @@ class DatosPruebaSeeder extends Seeder
 
             $servicios = [];
             foreach ([
-                ['perfilado', 'Perfilado de cejas', 35, 30],
-                ['laminado', 'Laminado de cejas', 80, 60],
-                ['tinte', 'Tinte de cejas', 35, 30],
-                ['lifting', 'Lifting de pestañas', 100, 60],
-                ['extensiones', 'Extensiones clásicas', 150, 120],
-                ['limpieza', 'Limpieza facial', 90, 60],
-                ['hidratacion', 'Hidratación facial', 60, 45],
-                ['depilacion', 'Depilación de bozo', 25, 20],
-            ] as [$clave, $nombre, $precio, $duracion]) {
+                ['perfilado', 'Perfilado de cejas', 35, 30, 'Diseño personalizado y depilación con pinza y cera suave.'],
+                ['laminado', 'Laminado de cejas', 80, 60, 'Alisado y fijación semipermanente para cejas más pobladas y definidas.'],
+                ['tinte', 'Tinte de cejas', 35, 30, 'Coloración natural adaptada a tu tono de piel y cabello.'],
+                ['lifting', 'Lifting de pestañas', 100, 60, 'Curvatura natural desde la raíz con nutrición de keratina.'],
+                ['extensiones', 'Extensiones clásicas', 150, 120, 'Aplicación pelo a pelo para una mirada definida y elegante.'],
+                ['limpieza', 'Limpieza facial', 90, 60, 'Higiene profunda con exfoliación, extracción suave y mascarilla calmante.'],
+                ['hidratacion', 'Hidratación facial', 60, 45, 'Tratamiento intensivo para devolver luminosidad y suavidad a la piel.'],
+                ['depilacion', 'Depilación de bozo', 25, 20, 'Depilación delicada con cera hipoalergénica.'],
+            ] as [$clave, $nombre, $precio, $duracion, $descripcion]) {
                 $servicios[$clave] = Servicio::firstOrCreate(
-                    ['nombre' => '[DEMO] '.$nombre],
-                    ['precio' => $precio, 'duracion_minutos' => $duracion, 'activo' => true, 'visible_al_publico' => true]
+                    ['nombre' => $nombre],
+                    ['precio' => $precio, 'duracion_minutos' => $duracion, 'descripcion' => $descripcion, 'activo' => true]
                 );
             }
 
-            $this->habilitar($e1, collect($servicios)->except(['limpieza', 'hidratacion'])->all());
-            $this->habilitar($e2, $servicios);
+            $this->habilitar($mariana, collect($servicios)->except(['limpieza', 'hidratacion'])->all());
+            $this->habilitar($camila, $servicios);
+            $this->habilitar($lucia, collect($servicios)->only(['perfilado', 'laminado', 'tinte', 'lifting', 'depilacion'])->all());
 
             $base = CarbonImmutable::today()->startOfWeek()->subWeek();
-            $parcial = $this->historica('parcial', $ana, $e1, [$servicios['perfilado'], $servicios['laminado'], $servicios['tinte']],
-                $base->setTime(11, 0), $recepcion, 'completada', ['realizado', 'realizado', 'no_realizado']);
-            $perfilado = $this->historica('perfilado', $ana, $e1, [$servicios['perfilado']],
+            $citaSara = $this->historica($sara, $lucia, [$servicios['perfilado']],
                 $base->addDay()->setTime(12, 0), $recepcion, 'completada', ['realizado']);
-            $pestanas = $this->historica('pestanas', $lucia, $e2, [$servicios['lifting'], $servicios['extensiones']],
+            $citaTeresa1 = $this->historica($teresa, $mariana, [$servicios['perfilado'], $servicios['laminado'], $servicios['tinte']],
+                $base->setTime(11, 0), $recepcion, 'completada', ['realizado', 'realizado', 'no_realizado']);
+            $citaTeresa2 = $this->historica($teresa, $camila, [$servicios['lifting'], $servicios['extensiones']],
                 $base->addDays(2)->setTime(11, 0), $recepcion, 'completada', ['realizado', 'realizado']);
-            $this->historica('sin-cobrar', $valeria, $e1, [$servicios['perfilado'], $servicios['tinte']],
+            $citaMaria = $this->historica($maria, $camila, [$servicios['laminado'], $servicios['extensiones'], $servicios['limpieza']],
+                $base->addDays(3)->setTime(10, 30), $recepcion, 'completada', ['realizado', 'realizado', 'realizado']);
+            $this->historica($claudia, $mariana, [$servicios['perfilado'], $servicios['tinte']],
                 $base->addDays(3)->setTime(15, 0), $recepcion, 'completada', ['realizado', 'realizado']);
-            $this->historica('cancelada', $lucia, $e1, [$servicios['laminado']],
+            $this->historica($teresa, $mariana, [$servicios['laminado']],
                 $base->addDays(4)->setTime(14, 0), $recepcion, 'cancelada');
-            $this->historica('inasistencia', $ana, $e2, [$servicios['limpieza']],
+            $this->historica($sara, $camila, [$servicios['limpieza']],
                 $base->addDays(5)->setTime(16, 0), $recepcion, 'no_asistio');
 
-            $this->futura('futura-ana', $ana, $e1, [$servicios['perfilado'], $servicios['tinte']], $recepcion);
-            $this->futura('futura-lucia', $lucia, $e2, [$servicios['limpieza'], $servicios['hidratacion']], $recepcion);
-            $this->futura('futura-valeria', $valeria, $e1, [$servicios['laminado']], $recepcion);
+            $this->cobros($recepcion, [$citaSara, $citaTeresa1, $citaTeresa2, $citaMaria]);
+            $this->ajustarNivel($admin, $teresa, 350, 'Saldo inicial nivel Golden');
+            $this->ajustarNivel($admin, $maria, 650, 'Saldo inicial nivel VIP');
 
-            $this->cobros($recepcion, [$parcial, $perfilado, $pestanas]);
-            $this->inventario($admin, $e1, $e2);
+            $this->futura($sara, $mariana, [$servicios['perfilado'], $servicios['tinte']], $recepcion);
+            $this->futura($teresa, $camila, [$servicios['limpieza'], $servicios['hidratacion']], $recepcion);
+            $this->futura($maria, $lucia, [$servicios['laminado'], $servicios['lifting']], $recepcion);
+            $this->futura($claudia, $mariana, [$servicios['laminado']], $recepcion);
+
+            $this->inventario($admin, $mariana, $camila, $lucia);
         }, 3);
-        $this->command?->info('Datos DEMO cargados en '.DB::connection()->getDatabaseName().'. Credenciales: '.$archivo);
+        $this->command?->info('Datos de prueba cargados en '.DB::connection()->getDatabaseName().'. Credenciales: '.$archivo);
     }
 
-    private function cuenta(string $clave, string $nombre, string $paterno, ?string $materno = null, ?string $dni = null): User
+    private function cuenta(string $clave, string $nombre, string $paterno, ?string $materno, string $dni, string $telefono = '900000000'): User
     {
         $datos = $this->accesos[$clave];
         if ($u = User::where('correo', $datos['correo'])->first()) {
             return $u->load(['persona.cliente', 'empleado', 'roles']);
         }
-        if ($dni && Persona::where('dni', $dni)->exists()) {
-            throw new RuntimeException('El DNI DEMO '.$dni.' ya existe; no se vincularon datos ajenos.');
+        if (Persona::where('id_tipo_documento', $this->idTipoDni)->where('numero_documento', $dni)->exists()) {
+            throw new RuntimeException('El DNI '.$dni.' ya existe; no se vincularon datos ajenos.');
         }
         $persona = Persona::create([
+            'id_tipo_documento' => $this->idTipoDni,
+            'numero_documento' => $dni,
             'nombre' => $nombre,
             'apellido_paterno' => $paterno,
             'apellido_materno' => $materno,
-            'dni' => $dni,
-            'telefono' => '900000000',
+            'telefono' => $telefono,
             'correo_contacto' => $datos['correo'],
         ]);
         $u = User::create([
@@ -135,42 +158,64 @@ class DatosPruebaSeeder extends Seeder
         ]);
         $u->roles()->attach(Rol::where('codigo', $datos['rol'])->sole()->id);
         if ($datos['rol'] === 'cliente') {
-            Cliente::create(['id_persona' => $persona->id, 'preferencias' => '[DEMO] Datos ficticios.', 'activo' => true]);
+            Cliente::create(['id_persona' => $persona->id]);
         } else {
-            Empleado::create(['id_usuario' => $u->id, 'cargo' => $datos['rol'], 'admite_reservas' => $datos['rol'] === 'estilista']);
+            Empleado::create(['id_usuario' => $u->id, 'admite_reservas' => $datos['rol'] === 'estilista']);
         }
 
         return $u->fresh(['persona.cliente', 'empleado', 'roles']);
     }
 
+    private function ajustarNivel(User $admin, Cliente $cliente, int $puntosObjetivo, string $motivo): void
+    {
+        $fidelizacion = app(FidelizacionService::class);
+        $actuales = $fidelizacion->saldo($cliente->id);
+        if ($actuales < $puntosObjetivo) {
+            $fidelizacion->ajustar($admin, [
+                'id_cliente' => $cliente->id,
+                'puntos' => $puntosObjetivo - $actuales,
+                'motivo' => $motivo,
+            ]);
+        }
+    }
+
     private function ficha(string $nombre, string $paterno, string $dni): Cliente
     {
-        $p = Persona::where('dni', $dni)->first();
-        $p ??= Persona::create(['nombre' => $nombre, 'apellido_paterno' => $paterno, 'dni' => $dni, 'telefono' => '900000000']);
+        $p = Persona::where('id_tipo_documento', $this->idTipoDni)->where('numero_documento', $dni)->first();
+        $p ??= Persona::create([
+            'id_tipo_documento' => $this->idTipoDni,
+            'numero_documento' => $dni,
+            'nombre' => $nombre,
+            'apellido_paterno' => $paterno,
+            'telefono' => '900000000',
+        ]);
 
-        return Cliente::firstOrCreate(['id_persona' => $p->id], ['preferencias' => '[DEMO] Ficha creada sin cuenta.', 'activo' => true]);
+        return Cliente::firstOrCreate(['id_persona' => $p->id]);
     }
 
     private function habilitar(Empleado $e, array $servicios): void
     {
         foreach (range(1, 6) as $dia) {
-            $e->jornada()->firstOrCreate(['dia_semana' => $dia], ['hora_inicio' => '10:00', 'hora_fin' => '19:00']);
+            $e->horarios()->firstOrCreate(
+                ['dia_semana' => $dia, 'hora_inicio' => '10:00:00'],
+                ['hora_fin' => '19:00:00']
+            );
         }
-        $e->servicios()->syncWithoutDetaching(collect($servicios)->mapWithKeys(fn ($s) => [$s->id => ['activo' => true]])->all());
+        $e->servicios()->syncWithoutDetaching(collect($servicios)->pluck('id')->all());
     }
 
-    private function historica(string $clave, Cliente $cliente, Empleado $e, array $servicios, CarbonImmutable $inicio, User $autor, string $estado, array $resultados = []): Cita
+    private function historica(Cliente $cliente, Empleado $e, array $servicios, CarbonImmutable $inicio, User $autor, string $estado, array $resultados = []): Cita
     {
-        $origen = 'demo:'.$clave;
-        if ($c = Cita::where('origen', $origen)->first()) {
+        if ($c = Cita::where('id_cliente', $cliente->id)->whereDate('fecha', $inicio->format('Y-m-d'))->first()) {
             return $c;
         }
-        $nivel = NivelFidelizacion::where('codigo', 'glow')->first();
+        $nivel = NivelFidelizacion::where('puntos_minimos', 0)->first();
         $c = Cita::create([
             'id_cliente' => $cliente->id,
             'id_usuario_creador' => $autor->id,
+            'id_nivel' => $nivel?->id,
             'fecha' => $inicio->format('Y-m-d'),
-            'origen' => $origen,
+            'origen' => 'recepcion',
             'estado' => 'confirmada',
             'numero_revision' => 1,
             'fecha_creacion' => $inicio->subDay(),
@@ -182,13 +227,10 @@ class DatosPruebaSeeder extends Seeder
             $c->servicios()->create([
                 'id_servicio' => $s->id,
                 'id_empleado' => $e->id,
-                'id_nivel' => $nivel?->id,
-                'nombre_servicio_acordado' => $s->nombre,
+                'hora_inicio' => $cursor->format('H:i:s'),
+                'duracion_minutos' => $s->duracion_minutos,
                 'precio_lista' => number_format($lista, 2, '.', ''),
                 'monto_descuento_automatico' => number_format($desc, 2, '.', ''),
-                'precio_acordado' => number_format($lista - $desc, 2, '.', ''),
-                'duracion_minutos' => $s->duracion_minutos,
-                'hora_inicio' => $cursor->format('H:i:s'),
                 'estado_servicio' => 'pendiente',
             ]);
             $cursor = $cursor->addMinutes($s->duracion_minutos);
@@ -197,8 +239,8 @@ class DatosPruebaSeeder extends Seeder
             'id_cita' => $c->id,
             'id_usuario_responsable' => $autor->id,
             'numero_revision' => 1,
-            'tipo_cambio' => 'creada',
-            'detalle_cambios' => ['origen' => 'fixture_historica_demo', 'estado' => 'confirmada'],
+            'tipo_cambio' => 'creacion',
+            'detalle_cambios' => ['origen' => 'recepcion', 'estado' => 'confirmada'],
             'fecha_creacion' => $inicio->subDay(),
         ]);
 
@@ -207,28 +249,27 @@ class DatosPruebaSeeder extends Seeder
             'cancelada' => 'cancelar',
             default => 'marcar-inasistencia',
         };
-        $datos = ['motivo' => '[DEMO] Cancelación de ejemplo por recepción.'];
+        $datos = ['motivo' => 'Cancelación solicitada por la clienta vía recepción.'];
         if ($estado === 'completada') {
             $datos = [
                 'servicios' => $c->servicios->map(fn ($s, $i) => [
                     'id_servicio_cita' => $s->id,
                     'estado_servicio' => $resultados[$i],
-                    'motivo_estado_servicio' => $resultados[$i] === 'realizado' ? null : '[DEMO] La clienta decidió omitir este servicio.',
+                    'motivo_estado_servicio' => $resultados[$i] === 'realizado' ? null : 'La clienta decidió omitir este servicio.',
+                    'nota' => $resultados[$i] === 'realizado'
+                        ? ['descripcion_tratamiento' => 'Atención realizada según protocolo del estudio.', 'observaciones' => 'Sin observaciones adicionales.']
+                        : null,
                 ])->all(),
-                'nota' => ['descripcion_tratamiento' => '[DEMO] Atención de prueba.', 'observaciones' => 'Datos ficticios.'],
             ];
         }
         $c = app(AgendaService::class)->cambiar($estado === 'completada' ? $e->usuario : $autor, $c->id, $accion, $datos);
-        if ($estado === 'completada') {
-            $c->update(['fecha_finalizacion' => $cursor]);
-        }
 
         return $c->fresh();
     }
 
-    private function futura(string $clave, Cliente $cliente, Empleado $e, array $servicios, User $autor): void
+    private function futura(Cliente $cliente, Empleado $e, array $servicios, User $autor): void
     {
-        if (Cita::where('origen', 'demo:'.$clave)->exists()) {
+        if (Cita::where('id_cliente', $cliente->id)->where('estado', 'confirmada')->where('fecha', '>=', today())->exists()) {
             return;
         }
         $disponibilidad = app(Disponibilidad::class);
@@ -253,10 +294,10 @@ class DatosPruebaSeeder extends Seeder
                 $c = app(AgendaService::class)->reservar($autor, [
                     'id_cliente' => $cliente->id,
                     'fecha' => $fecha->format('Y-m-d'),
+                    'origen' => 'recepcion',
                     'servicios' => $lineas,
                 ]);
-                $c->update(['origen' => 'demo:'.$clave]);
-                Aviso::where('id_cita', $c->id)->update(['estado' => 'invalidada']);
+                Aviso::where('id_cita', $c->id)->update(['estado' => 'descartada']);
 
                 return;
             }
@@ -272,41 +313,43 @@ class DatosPruebaSeeder extends Seeder
             if ($c->cobros()->exists()) {
                 continue;
             }
-            $total = (float) $c->servicios()->where('estado_servicio', 'realizado')->sum('precio_acordado');
-            $metodoId = MetodoPago::where('codigo', $metodos[$i % count($metodos)])->value('id')
+            $total = (float) $c->servicios()->with('descuentoManual')->where('estado_servicio', 'realizado')->get()->sum(fn ($s) => (float) $s->precio_final);
+            $codigo = $metodos[$i % count($metodos)];
+            $metodoId = MetodoPago::where('codigo', $codigo)->value('id')
                 ?? MetodoPago::where('codigo', 'efectivo')->sole()->id;
             $caja->cobrar($recepcion, [
                 'id_cita' => $c->id,
                 'id_metodo_pago' => $metodoId,
                 'importe' => number_format($total, 2, '.', ''),
-                'referencia_pago' => '[DEMO] Cobro ficticio',
+                'referencia_pago' => $codigo === 'efectivo' ? null : 'OP-'.(104200 + $i),
             ]);
         }
     }
 
-    private function inventario(User $admin, Empleado $e1, Empleado $e2): void
+    private function inventario(User $admin, Empleado $e1, Empleado $e2, Empleado $e3): void
     {
-        $categoria = CategoriaInventario::firstOrCreate(['nombre' => '[DEMO] Material del estudio']);
+        $categoria = CategoriaInventario::firstOrCreate(['nombre' => 'Material del estudio']);
         $s = app(InventarioService::class);
+        $estilistas = [$e1, $e2, $e3];
         foreach ([['Guantes', 100, 20, 10], ['Cepillos de cejas', 30, 10, 5], ['Pigmento de cejas', 8, 3, 2], ['Adhesivo de pestañas', 4, 3, 1], ['Discos de algodón', 80, 20, 10]] as $i => [$nombre, $stock, $minimo, $cantidad]) {
             $insumo = Insumo::firstOrCreate(
-                ['nombre' => '[DEMO] '.$nombre, 'id_categoria' => $categoria->id],
-                ['existencias_minimas' => $minimo, 'existencias_actuales' => 0, 'activo' => true]
+                ['nombre' => $nombre],
+                ['id_categoria' => $categoria->id, 'existencias_minimas' => $minimo, 'existencias_actuales' => 0, 'activo' => true]
             );
             if ($insumo->existencias_actuales === 0) {
                 $s->mover($admin, [
                     'id_insumo' => $insumo->id,
                     'tipo_movimiento' => 'entrada',
                     'variacion_cantidad' => $stock,
-                    'motivo' => '[DEMO] Existencias iniciales',
+                    'motivo' => 'Existencias iniciales',
                 ]);
-                $asignacion = $s->entregar($admin, [
-                    'id_insumo' => $insumo->id,
-                    'id_empleado' => ($i % 2 === 0 ? $e1 : $e2)->id,
-                    'cantidad_entregada' => $cantidad,
+                $entrega = $s->entregar($admin, [
+                    'id_empleado' => $estilistas[$i % count($estilistas)]->id,
+                    'observacion' => 'Entrega inicial',
+                    'items' => [['id_insumo' => $insumo->id, 'cantidad' => $cantidad]],
                 ]);
                 if ($i === 2) {
-                    $s->agotar($admin, $asignacion->id);
+                    $s->agotar($admin, $entrega->asignaciones->first()->id_movimiento);
                 }
             }
         }

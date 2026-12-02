@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\AusenciaEmpleado;
+use App\Models\CierreEstudio;
 use App\Models\Cita;
-use App\Models\JornadaEmpleado;
+use App\Models\HorarioEmpleado;
 use App\Models\MotivoDescuento;
 use App\Models\Servicio;
 use App\Modules\Agenda\AgendaService;
@@ -22,9 +24,9 @@ class AgendaTest extends TestCase
         [$cliente, $estilista1, $servicios, $datos] = $this->escenario();
         $estilista2 = $this->usuario('estilista');
         foreach (range(1, 6) as $dia) {
-            JornadaEmpleado::create(['id_empleado' => $estilista2->empleado->id, 'dia_semana' => $dia, 'hora_inicio' => '10:00', 'hora_fin' => '22:00']);
+            HorarioEmpleado::create(['id_empleado' => $estilista2->empleado->id, 'dia_semana' => $dia, 'hora_inicio' => '10:00', 'hora_fin' => '22:00']);
         }
-        $estilista2->empleado->servicios()->attach($servicios->pluck('id')->all(), ['activo' => true]);
+        $estilista2->empleado->servicios()->attach($servicios->pluck('id')->all());
 
         $payload = [
             'fecha' => $datos['fecha'],
@@ -34,15 +36,42 @@ class AgendaTest extends TestCase
             ],
         ];
         $res = $this->actingAs($cliente)->postJson('/api/v1/citas', $payload)->assertCreated();
-        // Nivel Glow (5%) sobre S/ 30.00 -> descuento 1.50, acordado 28.50.
-        $res->assertJsonPath('datos.servicios.0.precio_lista', '30.00')
+        // Nivel Glow (5%) sobre S/ 30.00 -> descuento 1.50, precio final 28.50.
+        $res->assertJsonPath('datos.origen', 'web')
+            ->assertJsonPath('datos.nivel.nombre', 'Glow')
+            ->assertJsonPath('datos.servicios.0.precio_lista', '30.00')
             ->assertJsonPath('datos.servicios.0.monto_descuento_automatico', '1.50')
-            ->assertJsonPath('datos.servicios.0.precio_acordado', '28.50');
+            ->assertJsonPath('datos.servicios.0.precio_final', '28.50');
         $this->actingAs($estilista1)->getJson('/api/v1/citas')->assertOk()->assertJsonCount(1, 'datos');
         $this->actingAs($estilista2)->getJson('/api/v1/citas')->assertOk()->assertJsonCount(1, 'datos');
     }
 
-    public function test_disponibilidad_reprogramacion_excluye_su_cita_y_conserva_precio_acordado(): void
+    public function test_cierres_estudio_y_ausencias_bloquean_disponibilidad_y_reservas(): void
+    {
+        [$cliente, $estilista, $servicios, $datos] = $this->escenario();
+        $fecha = $datos['fecha'];
+
+        // Cierre parcial de 12:00 a 13:00 impide reservar a las 12:00.
+        $cierre = CierreEstudio::create([
+            'fecha' => $fecha,
+            'hora_inicio' => '12:00:00',
+            'hora_fin' => '13:00:00',
+            'motivo' => 'Mantenimiento',
+        ]);
+        $this->actingAs($cliente)->postJson('/api/v1/citas', $datos)->assertConflict();
+        $cierre->delete();
+
+        // Ausencia de la estilista de 11:30 a 14:00 impide reservar a las 12:00.
+        AusenciaEmpleado::create([
+            'id_empleado' => $estilista->empleado->id,
+            'fecha_inicio' => $fecha.' 11:30:00',
+            'fecha_fin' => $fecha.' 14:00:00',
+            'motivo' => 'Permiso médico',
+        ]);
+        $this->actingAs($cliente)->postJson('/api/v1/citas', $datos)->assertConflict();
+    }
+
+    public function test_disponibilidad_reprogramacion_excluye_su_cita_y_conserva_precio(): void
     {
         [$u, $estilista, $servicios, $datos] = $this->escenario();
         $id = $this->actingAs($u)->postJson('/api/v1/citas', $datos)->assertCreated()->json('datos.id');
@@ -55,7 +84,7 @@ class AgendaTest extends TestCase
             ],
         ];
         $this->postJson('/api/v1/citas', $segunda)->assertCreated();
-        Servicio::whereIn('id', $servicios->pluck('id'))->update(['duracion_minutos' => 120, 'precio' => 99, 'activo' => false, 'visible_al_publico' => false]);
+        Servicio::whereIn('id', $servicios->pluck('id'))->update(['duracion_minutos' => 120, 'precio' => 99, 'activo' => false]);
 
         $resultado = $this->getJson('/api/v1/citas/'.$id.'/disponibilidad?fecha='.$datos['fecha'])
             ->assertOk()->assertJsonCount(1, 'datos')->assertJsonPath('datos.0.duracion_minutos', 90)->json('datos.0');
@@ -73,7 +102,7 @@ class AgendaTest extends TestCase
         ];
         $this->postJson('/api/v1/citas/'.$id.'/reprogramar', $choca)->assertConflict();
         $this->postJson('/api/v1/citas/'.$id.'/reprogramar', ['fecha' => $datos['fecha']])
-            ->assertOk()->assertJsonPath('datos.servicios.0.duracion_minutos', 30)->assertJsonPath('datos.servicios.0.precio_acordado', '28.50');
+            ->assertOk()->assertJsonPath('datos.servicios.0.duracion_minutos', 30)->assertJsonPath('datos.servicios.0.precio_final', '28.50');
     }
 
     public function test_disponibilidad_reprogramacion_respeta_roles_propiedad_y_estado(): void
@@ -86,7 +115,7 @@ class AgendaTest extends TestCase
         $this->actingAs($this->usuario('recepcion'))->getJson($url)->assertOk();
         $admin = $this->usuario('administracion');
         $this->actingAs($admin)->getJson($url)->assertForbidden();
-        $admin->forceFill(['fecha_confirmacion_mfa' => now()])->save();
+        $this->activarMfaConfirmado($admin);
         $this->withSession(['mfa_usuario' => $admin->id])->getJson($url)->assertOk();
         $this->actingAs($cliente)->getJson('/api/v1/citas/'.$id.'/disponibilidad?fecha=2000-01-01')->assertUnprocessable();
         $this->travelTo(Cita::find($id)->fechaHoraInicio()->addMinute());
@@ -99,9 +128,9 @@ class AgendaTest extends TestCase
     {
         [$u, $estilista, $ss, $d] = $this->escenario();
         $e = $estilista->empleado;
-        $e->jornada()->where('dia_semana', 1)->delete();
+        $e->horarios()->where('dia_semana', 1)->delete();
         foreach ([['10:00', '12:00'], ['12:00', '16:00']] as [$desde, $hasta]) {
-            $e->jornada()->create(['dia_semana' => 1, 'hora_inicio' => $desde, 'hora_fin' => $hasta]);
+            $e->horarios()->create(['dia_semana' => 1, 'hora_inicio' => $desde, 'hora_fin' => $hasta]);
         }
         $d['servicios'] = [
             ['id_servicio' => $ss[0]->id, 'id_empleado' => $e->id, 'hora_inicio' => '11:30'],
@@ -109,8 +138,14 @@ class AgendaTest extends TestCase
             ['id_servicio' => $ss[2]->id, 'id_empleado' => $e->id, 'hora_inicio' => '12:30'],
         ];
         $id = $this->actingAs($u)->postJson('/api/v1/citas', $d)->assertCreated()->json('datos.id');
+        // Cliente cancela sin motivo -> guarda texto por defecto en historial_cita.
         $this->postJson('/api/v1/citas/'.$id.'/cancelar')->assertOk();
-        $e->jornada()->where('dia_semana', 1)->where('hora_inicio', '12:00')->update(['hora_inicio' => '12:15']);
+        $this->assertDatabaseHas('historial_cita', [
+            'id_cita' => $id,
+            'tipo_cambio' => 'cancelacion',
+            'motivo' => 'Cancelada por el cliente',
+        ]);
+        $e->horarios()->where('dia_semana', 1)->where('hora_inicio', '12:00')->update(['hora_inicio' => '12:15']);
         $this->postJson('/api/v1/citas', $d)->assertConflict();
     }
 
@@ -119,7 +154,7 @@ class AgendaTest extends TestCase
         [$u, $estilista, $ss, $d] = $this->escenario();
         $id = $this->actingAs($u)->postJson('/api/v1/citas', $d)->assertCreated()->json('datos.id');
         $otro = $this->usuario('estilista');
-        $otro->empleado->servicios()->attach($ss->pluck('id')->all(), ['activo' => true]);
+        $otro->empleado->servicios()->attach($ss->pluck('id')->all());
         $c = Cita::with('servicios')->find($id);
         $this->assertTrue($estilista->can('update', $c));
         $c->servicios()->update(['id_empleado' => $otro->empleado->id]);
@@ -127,7 +162,7 @@ class AgendaTest extends TestCase
         app(AgendaService::class)->cambiar($estilista, $id, 'cancelar', ['motivo' => 'Prueba']);
     }
 
-    public function test_atencion_parcial_descuento_manual_y_historial(): void
+    public function test_atencion_parcial_notas_por_servicio_descuento_manual_y_historial(): void
     {
         [$u, $e, $ss, $d] = $this->escenario();
         $id = $this->actingAs($u)->postJson('/api/v1/citas', $d)->assertCreated()->json('datos.id');
@@ -135,21 +170,37 @@ class AgendaTest extends TestCase
         $recepcion = $this->usuario('recepcion');
         $motivo = MotivoDescuento::create(['nombre' => 'Cortesía', 'activo' => true]);
 
-        // Descuento manual de S/ 3.50 sobre el primer servicio (28.50 -> 25.00).
+        // Descuento manual de S/ 0 no permitido (CHECK > 0).
         $sc0 = $c->servicios->first();
+        $this->actingAs($recepcion)
+            ->putJson("/api/v1/citas/{$id}/servicios/{$sc0->id}/descuento-manual", ['monto' => '0.00', 'id_motivo_descuento' => $motivo->id])
+            ->assertUnprocessable();
+
+        // Descuento manual de S/ 3.50 sobre el primer servicio (28.50 -> 25.00).
         $this->actingAs($recepcion)
             ->putJson("/api/v1/citas/{$id}/servicios/{$sc0->id}/descuento-manual", ['monto' => '3.50', 'id_motivo_descuento' => $motivo->id])
             ->assertOk()
-            ->assertJsonPath('datos.servicios.0.precio_acordado', '25.00');
+            ->assertJsonPath('datos.servicios.0.precio_final', '25.00');
 
         $this->travelTo($c->fechaHoraFin()->addMinute());
         $resultados = $c->servicios->map(fn ($s, $i) => [
             'id_servicio_cita' => $s->id,
             'estado_servicio' => $i < 2 ? 'realizado' : 'no_realizado',
             'motivo_estado_servicio' => $i < 2 ? null : 'Cliente decidió omitirlo',
+            'nota' => $i === 0 ? ['descripcion_tratamiento' => 'Laminado suave', 'observaciones' => 'Sin irritación'] : null,
         ])->all();
-        $this->actingAs($e)->postJson('/api/v1/citas/'.$id.'/completar', ['servicios' => $resultados])->assertOk();
+        $this->actingAs($e)->postJson('/api/v1/citas/'.$id.'/completar', ['servicios' => $resultados])
+            ->assertOk()
+            ->assertJsonPath('datos.servicios.0.nota.descripcion_tratamiento', 'Laminado suave');
         $this->postJson('/api/v1/citas/'.$id.'/completar', ['servicios' => $resultados])->assertConflict();
+
+        // Actualizar nota individual en el segundo servicio.
+        $sc1 = $c->servicios[1];
+        $this->putJson("/api/v1/citas/{$id}/servicios/{$sc1->id}/nota", [
+            'descripcion_tratamiento' => 'Tinte castaño',
+            'observaciones' => 'Buena fijación',
+        ])->assertOk()->assertJsonPath('datos.servicios.1.nota.descripcion_tratamiento', 'Tinte castaño');
+
         $this->assertDatabaseCount('cobros', 0);
         // Sin cobro todavía: 0 puntos, nivel Glow, 1 visita, 2 servicios realizados.
         $this->actingAs($u)->getJson('/api/v1/mi-perfil/fidelizacion')
@@ -157,7 +208,7 @@ class AgendaTest extends TestCase
             ->assertJsonPath('datos.puntos', 0)
             ->assertJsonPath('datos.visitas', 1)
             ->assertJsonPath('datos.servicios_realizados', 2)
-            ->assertJsonPath('datos.nivel.codigo', 'glow');
+            ->assertJsonPath('datos.nivel.nombre', 'Glow');
         $this->getJson('/api/v1/mi-perfil/historial')->assertOk()->assertJsonCount(2, 'datos');
     }
 
@@ -173,10 +224,9 @@ class AgendaTest extends TestCase
             'fecha' => $c->fecha->addDay()->format('Y-m-d'),
         ];
         $this->postJson('/api/v1/citas/'.$c->id.'/reprogramar', $reprog)
-            ->assertOk()->assertJsonPath('datos.servicios.0.precio_acordado', '28.50');
-        $this->patchJson('/api/v1/mi-perfil', ['nombre' => 'Ana', 'apellido_paterno' => 'Móvil', 'telefono' => '987654321', 'preferencias' => 'Por la tarde'])
+            ->assertOk()->assertJsonPath('datos.servicios.0.precio_final', '28.50');
+        $this->patchJson('/api/v1/mi-perfil', ['nombre' => 'Ana', 'apellido_paterno' => 'Móvil', 'telefono' => '987654321'])
             ->assertOk()->assertJsonPath('datos.persona.telefono', '987654321');
-        $this->assertSame('Por la tarde', $u->persona->cliente->fresh()->preferencias);
         $this->postJson('/api/v1/citas/'.$c->id.'/completar', [])->assertForbidden();
         $this->postJson('/api/v1/citas/'.$c->id.'/marcar-inasistencia', [])->assertForbidden();
         $this->getJson('/api/v1/administracion/servicios')->assertForbidden();

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Caja;
 
+use App\Models\AnulacionCobro;
 use App\Models\Cita;
 use App\Models\Cobro;
 use App\Models\ConfiguracionEstudio;
@@ -20,13 +21,17 @@ class CajaService
             abort_unless($cita->estado === 'completada', 409, 'Solo se puede cobrar una atención completada.');
             abort_unless(MetodoPago::where('id', $d['id_metodo_pago'])->where('activo', true)->exists(), 422, 'Método de pago inactivo.');
 
-            $pagado = (float) Cobro::where('id_cita', $cita->id)
-                ->where('estado', 'registrado')
+            $pagado = (float) Cobro::vigentes()
+                ->where('id_cita', $cita->id)
                 ->lockForUpdate()
                 ->sum('importe');
-            $total = (float) $cita->servicios()
-                ->where('estado_servicio', 'realizado')
-                ->sum('precio_acordado');
+
+            $total = (float) DB::table('servicios_cita as sc')
+                ->leftJoin('descuentos_manuales_servicio as dm', 'dm.id_servicio_cita', '=', 'sc.id')
+                ->where('sc.id_cita', $cita->id)
+                ->where('sc.estado_servicio', 'realizado')
+                ->selectRaw('COALESCE(SUM(sc.precio_lista - sc.monto_descuento_automatico - COALESCE(dm.monto, 0)), 0) as total')
+                ->value('total');
 
             $importeCent = Api::unidades($d['importe']);
             $pagadoCent = Api::unidades($pagado);
@@ -40,11 +45,10 @@ class CajaService
                 'id_metodo_pago' => $d['id_metodo_pago'],
                 'id_usuario_creador' => $u->id,
                 'importe' => number_format($importeCent / 100, 2, '.', ''),
-                'fecha_cobro' => now(),
                 'referencia_pago' => isset($d['referencia_pago']) && trim((string) $d['referencia_pago']) !== ''
                     ? trim((string) $d['referencia_pago'])
                     : null,
-                'estado' => 'registrado',
+                'fecha_cobro' => now(),
             ]);
 
             $puntos = intdiv($pagadoCent + $importeCent, $tasaCent) - intdiv($pagadoCent, $tasaCent);
@@ -58,7 +62,7 @@ class CajaService
                 'fecha_creacion' => now(),
             ]);
 
-            return [$cobro->load('metodo'), $puntos];
+            return [$cobro->load(['metodo', 'anulacion']), $puntos];
         }, 3);
     }
 
@@ -70,9 +74,13 @@ class CajaService
         return DB::transaction(function () use ($u, $idCobro, $motivo) {
             $cobro = Cobro::lockForUpdate()->findOrFail($idCobro);
             $cita = Cita::lockForUpdate()->findOrFail($cobro->id_cita);
-            abort_unless($cobro->estado === 'registrado', 409, 'El cobro ya fue anulado.');
+            abort_if(AnulacionCobro::where('id_cobro', $cobro->id)->lockForUpdate()->exists(), 409, 'El cobro ya fue anulado.');
 
-            $cobro->update(['estado' => 'anulado']);
+            AnulacionCobro::create([
+                'id_cobro' => $cobro->id,
+                'id_usuario' => $u->id,
+                'motivo' => $motivo,
+            ]);
 
             $ganado = MovimientoPuntos::where('id_cobro', $cobro->id)
                 ->where('tipo', 'ganado')
@@ -90,7 +98,7 @@ class CajaService
                 ]);
 
                 $pagadoRestanteCent = Api::unidades(
-                    (float) Cobro::where('id_cita', $cita->id)->where('estado', 'registrado')->lockForUpdate()->sum('importe')
+                    (float) Cobro::vigentes()->where('id_cita', $cita->id)->lockForUpdate()->sum('importe')
                 );
                 $tasaCent = Api::unidades(ConfiguracionEstudio::findOrFail(1)->monto_por_punto);
                 $netoCita = (int) MovimientoPuntos::whereIn('id_cobro', Cobro::select('id')->where('id_cita', $cita->id))->sum('puntos');
@@ -110,7 +118,7 @@ class CajaService
                 }
             }
 
-            return $cobro->fresh('metodo');
+            return $cobro->fresh(['metodo', 'anulacion']);
         }, 3);
     }
 }

@@ -39,14 +39,19 @@ class Empleado extends Model
         return $this->belongsTo(User::class, 'id_usuario');
     }
 
-    public function jornada()
+    public function horarios()
     {
-        return $this->hasMany(JornadaEmpleado::class, 'id_empleado');
+        return $this->hasMany(HorarioEmpleado::class, 'id_empleado');
+    }
+
+    public function ausencias()
+    {
+        return $this->hasMany(AusenciaEmpleado::class, 'id_empleado')->orderBy('fecha_inicio');
     }
 
     public function servicios()
     {
-        return $this->belongsToMany(Servicio::class, 'servicios_por_empleado', 'id_empleado', 'id_servicio')->withPivot('activo');
+        return $this->belongsToMany(Servicio::class, 'servicios_por_empleado', 'id_empleado', 'id_servicio');
     }
 
     public function serviciosCita()
@@ -54,8 +59,20 @@ class Empleado extends Model
         return $this->hasMany(ServicioCita::class, 'id_empleado');
     }
 
+    public function entregasInsumos()
+    {
+        return $this->hasMany(EntregaInsumo::class, 'id_empleado')->orderByDesc('id');
+    }
+
     public function asignaciones()
     {
-        return $this->hasMany(AsignacionInsumo::class, 'id_empleado');
+        return $this->hasManyThrough(
+            AsignacionInsumo::class,
+            EntregaInsumo::class,
+            'id_empleado',
+            'id_entrega',
+            'id',
+            'id'
+        );
     }
 }

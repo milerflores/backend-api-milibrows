@@ -27,6 +27,11 @@ class Persona extends Model
         ], fn ($v) => $v !== null && $v !== '')));
     }
 
+    public function tipoDocumento()
+    {
+        return $this->belongsTo(TipoDocumento::class, 'id_tipo_documento');
+    }
+
     public function cliente()
     {
         return $this->hasOne(Cliente::class, 'id_persona');

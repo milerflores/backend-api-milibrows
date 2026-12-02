@@ -15,7 +15,7 @@ class CajaController extends Controller
         return ['datos' => MetodoPago::where('activo', true)->orderBy('id')->get()];
     }
 
-    private function filtrar(Request $r, bool $soloRegistrados = false)
+    private function filtrar(Request $r, bool $soloVigentes = false)
     {
         $d = $r->validate([
             'fecha_desde' => 'nullable|date_format:Y-m-d',
@@ -26,10 +26,10 @@ class CajaController extends Controller
             'estado' => 'nullable|in:registrado,anulado',
         ]);
         $q = Cobro::query();
-        if ($soloRegistrados) {
-            $q->where('estado', 'registrado');
-        } elseif (isset($d['estado'])) {
-            $q->where('estado', $d['estado']);
+        if ($soloVigentes || ($d['estado'] ?? null) === 'registrado') {
+            $q->vigentes();
+        } elseif (($d['estado'] ?? null) === 'anulado') {
+            $q->anulados();
         }
         foreach (['id_metodo_pago', 'id_cita'] as $f) {
             if (isset($d[$f])) {
@@ -50,7 +50,7 @@ class CajaController extends Controller
 
     public function cobros(Request $r)
     {
-        return Api::pagina($this->filtrar($r)->with(['metodo', 'cita:id,id_cliente,fecha,estado'])->orderByDesc('id'))
+        return Api::pagina($this->filtrar($r)->with(['metodo', 'anulacion', 'cita:id,id_cliente,fecha,estado'])->orderByDesc('id'))
             + ['metodos_pago' => MetodoPago::where('activo', true)->orderBy('id')->get()];
     }
 

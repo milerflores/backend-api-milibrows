@@ -9,6 +9,7 @@ use App\Models\Persona;
 use App\Models\ServicioCita;
 use App\Modules\Fidelizacion\FidelizacionService;
 use App\Support\Api;
+use App\Support\Documento;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -17,7 +18,7 @@ class ClientesController extends Controller
 {
     public function perfil(Request $r)
     {
-        return ['datos' => $r->user()->load(['persona.cliente', 'roles', 'empleado'])->perfil()];
+        return ['datos' => $r->user()->load(['persona.tipoDocumento', 'persona.cliente', 'roles', 'empleado', 'autenticacionDosFactores'])->perfil()];
     }
 
     public function actualizarPerfil(Request $r)
@@ -28,34 +29,25 @@ class ClientesController extends Controller
             'apellido_materno' => 'sometimes|nullable|string|max:100',
             'telefono' => 'sometimes|nullable|string|max:30',
             'correo_contacto' => 'sometimes|nullable|email|max:255',
-            'preferencias' => 'sometimes|nullable|string|max:2000',
         ]);
         $p = $r->user()->persona;
-        DB::transaction(function () use ($p, $d) {
-            $datosPersona = collect($d)->except('preferencias')->all();
-            if ($datosPersona) {
-                $p->update($datosPersona);
-            }
-            if (array_key_exists('preferencias', $d)) {
-                $p->cliente->update(['preferencias' => $d['preferencias']]);
-            }
-        });
+        if ($d) {
+            $p->update($d);
+        }
 
-        return ['datos' => $r->user()->fresh(['persona.cliente', 'roles', 'empleado'])->perfil()];
+        return ['datos' => $r->user()->fresh(['persona.tipoDocumento', 'persona.cliente', 'roles', 'empleado', 'autenticacionDosFactores'])->perfil()];
     }
 
     public function listar(Request $r)
     {
         $r->validate([
             'buscar' => 'sometimes|string|max:100',
-            'activo' => 'sometimes|boolean',
         ]);
-        $q = Cliente::with('persona')
-            ->when($r->has('activo'), fn ($q) => $q->where('activo', $r->boolean('activo')))
+        $q = Cliente::with(['persona.tipoDocumento', 'persona.usuario:id,id_persona,correo,activo'])
             ->when($r->filled('buscar'), function ($q) use ($r) {
                 $termino = trim((string) $r->buscar);
                 $q->whereHas('persona', fn ($q) => $q
-                    ->where('dni', $termino)
+                    ->where('numero_documento', $termino)
                     ->orWhereRaw("CONCAT_WS(' ', nombre, apellido_paterno, apellido_materno) LIKE ?", ['%'.$termino.'%']));
             })
             ->orderBy('id');
@@ -66,53 +58,72 @@ class ClientesController extends Controller
     public function crear(Request $r)
     {
         $d = $r->validate([
-            'dni' => 'nullable|digits:8|unique:personas,dni',
+            'id_tipo_documento' => 'required|integer|exists:tipos_documento,id',
+            'numero_documento' => 'required|string|max:20',
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
             'telefono' => 'nullable|string|max:30',
             'correo_contacto' => 'nullable|email|max:255',
-            'preferencias' => 'nullable|string|max:2000',
         ]);
-        $c = DB::transaction(function () use ($d) {
-            $p = Persona::create(collect($d)->except('preferencias')->all());
+        $tipo = Documento::resolverTipo((int) $d['id_tipo_documento']);
+        $numero = Documento::validarFormato($tipo, $d['numero_documento']);
+        $r->validate([
+            'numero_documento' => [Rule::unique('personas', 'numero_documento')->where('id_tipo_documento', $tipo->id)],
+        ]);
 
-            return Cliente::create(['id_persona' => $p->id, 'preferencias' => $d['preferencias'] ?? null, 'activo' => true]);
+        $c = DB::transaction(function () use ($d, $tipo, $numero) {
+            $p = Persona::create([
+                'id_tipo_documento' => $tipo->id,
+                'numero_documento' => $numero,
+                'nombre' => $d['nombre'],
+                'apellido_paterno' => $d['apellido_paterno'],
+                'apellido_materno' => $d['apellido_materno'] ?? null,
+                'telefono' => $d['telefono'] ?? null,
+                'correo_contacto' => $d['correo_contacto'] ?? null,
+            ]);
+
+            return Cliente::create(['id_persona' => $p->id]);
         });
 
-        return response()->json(['datos' => $c->load('persona')], 201);
+        return response()->json(['datos' => $c->load('persona.tipoDocumento')], 201);
     }
 
     public function detalle(int $id)
     {
-        return ['datos' => Cliente::with('persona')->findOrFail($id)];
+        return ['datos' => Cliente::with(['persona.tipoDocumento', 'persona.usuario:id,id_persona,correo,activo'])->findOrFail($id)];
     }
 
     public function actualizar(Request $r, int $id)
     {
-        $c = Cliente::findOrFail($id);
+        $c = Cliente::with('persona')->findOrFail($id);
         $d = $r->validate([
-            'dni' => ['sometimes', 'nullable', 'digits:8', Rule::unique('personas', 'dni')->ignore($c->id_persona)],
+            'id_tipo_documento' => 'sometimes|required|integer|exists:tipos_documento,id',
+            'numero_documento' => 'sometimes|required|string|max:20',
             'nombre' => 'sometimes|required|string|max:100',
             'apellido_paterno' => 'sometimes|required|string|max:100',
             'apellido_materno' => 'sometimes|nullable|string|max:100',
             'telefono' => 'sometimes|nullable|string|max:30',
             'correo_contacto' => 'sometimes|nullable|email|max:255',
-            'preferencias' => 'sometimes|nullable|string|max:2000',
-            'activo' => 'sometimes|boolean',
         ]);
-        DB::transaction(function () use ($c, $d) {
-            $datosPersona = collect($d)->except(['preferencias', 'activo'])->all();
-            if ($datosPersona) {
-                $c->persona->update($datosPersona);
-            }
-            $datosCliente = collect($d)->only(['preferencias', 'activo'])->all();
-            if ($datosCliente) {
-                $c->update($datosCliente);
-            }
-        });
 
-        return ['datos' => $c->fresh('persona')];
+        if (isset($d['id_tipo_documento']) || isset($d['numero_documento'])) {
+            $tipo = Documento::resolverTipo((int) ($d['id_tipo_documento'] ?? $c->persona->id_tipo_documento));
+            $numero = Documento::validarFormato($tipo, (string) ($d['numero_documento'] ?? $c->persona->numero_documento));
+            $existe = Persona::where('id_tipo_documento', $tipo->id)
+                ->where('numero_documento', $numero)
+                ->where('id', '!=', $c->id_persona)
+                ->exists();
+            abort_if($existe, 422, 'Ya existe otra persona con ese tipo y número de documento.');
+            $d['id_tipo_documento'] = $tipo->id;
+            $d['numero_documento'] = $numero;
+        }
+
+        if ($d) {
+            $c->persona->update($d);
+        }
+
+        return ['datos' => $c->fresh(['persona.tipoDocumento', 'persona.usuario:id,id_persona,correo,activo'])];
     }
 
     public function eliminar(int $id)
@@ -143,9 +154,11 @@ class ClientesController extends Controller
         $q = ServicioCita::where('estado_servicio', 'realizado')
             ->whereHas('cita', fn ($q) => $q->where('id_cliente', $id))
             ->with([
-                'cita' => fn ($q) => $q->select('id', 'id_cliente', 'fecha', 'estado', 'fecha_finalizacion'),
+                'cita:id,id_cliente,id_nivel,fecha,estado',
+                'servicio:id,nombre',
                 'empleado.usuario.persona',
                 'descuentoManual.motivo',
+                'nota',
             ])
             ->orderByDesc('id');
 
@@ -157,7 +170,7 @@ class ClientesController extends Controller
         $id = $r->user()->idCliente();
         abort_unless($id, 403);
         $q = Cobro::whereHas('cita', fn ($q) => $q->where('id_cliente', $id))
-            ->with(['metodo', 'cita:id,fecha,estado'])
+            ->with(['metodo', 'anulacion', 'cita:id,fecha,estado'])
             ->orderByDesc('id');
 
         return Api::pagina($q);

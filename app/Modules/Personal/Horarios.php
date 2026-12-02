@@ -4,6 +4,7 @@ namespace App\Modules\Personal;
 
 use App\Models\ServicioCita;
 use App\Modules\Agenda\Disponibilidad;
+use Carbon\CarbonImmutable;
 
 class Horarios
 {
@@ -32,7 +33,7 @@ class Horarios
     public static function validarCitas(?int $empleado = null): void
     {
         $disponibilidad = app(Disponibilidad::class);
-        $servicios = ServicioCita::with(['cita', 'empleado.jornada'])
+        $servicios = ServicioCita::with(['cita', 'empleado.horarios'])
             ->whereIn('estado_servicio', ['pendiente', 'en_proceso'])
             ->when($empleado, fn ($q) => $q->where('id_empleado', $empleado))
             ->whereHas('cita', fn ($q) => $q->where('estado', 'confirmada')->where('fecha', '>=', today()))
@@ -50,6 +51,26 @@ class Horarios
                 409,
                 'El cambio dejaría una cita confirmada fuera del horario.'
             );
+        }
+    }
+
+    public static function validarCitasEnRango(CarbonImmutable $inicioBloqueo, CarbonImmutable $finBloqueo, ?int $empleado = null): void
+    {
+        $servicios = ServicioCita::with('cita')
+            ->whereIn('estado_servicio', ['pendiente', 'en_proceso'])
+            ->when($empleado, fn ($q) => $q->where('id_empleado', $empleado))
+            ->whereHas('cita', fn ($q) => $q
+                ->where('estado', 'confirmada')
+                ->whereDate('fecha', '>=', $inicioBloqueo->format('Y-m-d'))
+                ->whereDate('fecha', '<=', $finBloqueo->format('Y-m-d')))
+            ->get();
+
+        foreach ($servicios as $sc) {
+            $ini = $sc->cita->fecha->setTimeFromTimeString($sc->hora_inicio);
+            $fin = $ini->addMinutes($sc->duracion_minutos);
+            if ($fin->isFuture() && $ini < $finBloqueo && $fin > $inicioBloqueo) {
+                abort(409, 'Existen citas confirmadas en el rango indicado.');
+            }
         }
     }
 }

@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('avisos:enviar', function () {
-    Aviso::whereIn('estado', ['pendiente', 'sin_configurar'])
+    Aviso::where('estado', 'pendiente')
         ->where('fecha_programada', '<=', now())
         ->orderBy('id')
         ->chunkById(100, function ($avisos) {
