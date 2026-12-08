@@ -77,7 +77,7 @@ class PersonalController extends Controller
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
-            'telefono' => 'nullable|string|max:30',
+            'telefono' => ['nullable', 'string', 'max:30', 'regex:/^(?=(?:.*\d){7,})[0-9+\-\s()]{7,30}$/'],
             'correo' => 'required|email|max:255|unique:usuarios,correo',
             'rol' => 'required|in:administracion,recepcion,estilista',
             'admite_reservas' => 'sometimes|boolean',
@@ -124,7 +124,7 @@ class PersonalController extends Controller
             'nombre' => 'sometimes|required|string|max:100',
             'apellido_paterno' => 'sometimes|required|string|max:100',
             'apellido_materno' => 'sometimes|nullable|string|max:100',
-            'telefono' => 'sometimes|nullable|string|max:30',
+            'telefono' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^(?=(?:.*\d){7,})[0-9+\-\s()]{7,30}$/'],
             'correo_contacto' => 'sometimes|nullable|email|max:255',
             'activo' => 'sometimes|boolean',
             'admite_reservas' => 'sometimes|boolean',
@@ -244,8 +244,20 @@ class PersonalController extends Controller
             'rol' => 'sometimes|required|in:administracion,recepcion,estilista',
             'activo' => 'sometimes|boolean',
         ]);
-        DB::transaction(function () use ($e, $d) {
-            $u = User::lockForUpdate()->findOrFail($e->id_usuario);
+        DB::transaction(function () use ($r, $e, $d) {
+            $u = User::with('roles')->lockForUpdate()->findOrFail($e->id_usuario);
+            $desactivando = isset($d['activo']) && ! $d['activo'];
+            $quitandoAdmin = isset($d['rol']) && $d['rol'] !== 'administracion' && $u->es('administracion');
+            if ($e->id_usuario === $r->user()->id && ($desactivando || $quitandoAdmin)) {
+                abort(409, 'No puedes desactivar ni quitar permisos de administración a tu propia cuenta.');
+            }
+            if (($desactivando || $quitandoAdmin) && $u->es('administracion')) {
+                $otrosAdmins = User::where('activo', true)
+                    ->where('id', '!=', $u->id)
+                    ->whereHas('roles', fn ($q) => $q->where('codigo', 'administracion'))
+                    ->count();
+                abort_if($otrosAdmins === 0, 409, 'Debe permanecer al menos una cuenta de administración activa.');
+            }
             if (isset($d['correo'])) {
                 $u->correo = mb_strtolower($d['correo']);
                 $u->fecha_verificacion_correo = null;
@@ -314,7 +326,7 @@ class PersonalController extends Controller
     {
         Empleado::findOrFail($id);
         $d = $r->validate([
-            'fecha_inicio' => 'required|date',
+            'fecha_inicio' => 'required|date|after_or_equal:today',
             'fecha_fin' => 'required|date|after:fecha_inicio',
             'motivo' => 'required|string|max:255',
         ]);

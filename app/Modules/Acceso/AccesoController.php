@@ -35,7 +35,7 @@ class AccesoController extends Controller
             'apellido_paterno' => 'required|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
             'correo' => 'required|email|max:255|unique:usuarios,correo',
-            'telefono' => 'nullable|string|max:30',
+            'telefono' => ['nullable', 'string', 'max:30', 'regex:/^(?=(?:.*\d){7,})[0-9+\-\s()]{7,30}$/'],
             'contrasena' => ['required', 'confirmed:contrasena_confirmacion', PasswordRule::min(10)->mixedCase()->numbers()],
         ]);
         $tipo = Documento::resolverTipo((int) $d['id_tipo_documento']);

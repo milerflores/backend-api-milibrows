@@ -27,7 +27,7 @@ class ClientesController extends Controller
             'nombre' => 'sometimes|required|string|max:100',
             'apellido_paterno' => 'sometimes|required|string|max:100',
             'apellido_materno' => 'sometimes|nullable|string|max:100',
-            'telefono' => 'sometimes|nullable|string|max:30',
+            'telefono' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^(?=(?:.*\d){7,})[0-9+\-\s()]{7,30}$/'],
             'correo_contacto' => 'sometimes|nullable|email|max:255',
         ]);
         $p = $r->user()->persona;
@@ -63,7 +63,7 @@ class ClientesController extends Controller
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
-            'telefono' => 'nullable|string|max:30',
+            'telefono' => ['nullable', 'string', 'max:30', 'regex:/^(?=(?:.*\d){7,})[0-9+\-\s()]{7,30}$/'],
             'correo_contacto' => 'nullable|email|max:255',
         ]);
         $tipo = Documento::resolverTipo((int) $d['id_tipo_documento']);
@@ -103,7 +103,7 @@ class ClientesController extends Controller
             'nombre' => 'sometimes|required|string|max:100',
             'apellido_paterno' => 'sometimes|required|string|max:100',
             'apellido_materno' => 'sometimes|nullable|string|max:100',
-            'telefono' => 'sometimes|nullable|string|max:30',
+            'telefono' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^(?=(?:.*\d){7,})[0-9+\-\s()]{7,30}$/'],
             'correo_contacto' => 'sometimes|nullable|email|max:255',
         ]);
 

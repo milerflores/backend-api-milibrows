@@ -27,6 +27,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         ResetPassword::createUrlUsing(fn ($user, $token) => rtrim(config('milibrows.frontend_url'), '/').'/restablecer-contrasena?'.http_build_query(['token' => $token, 'correo' => $user->correo]));
-        RateLimiter::for('acceso', fn (Request $r) => Limit::perMinute(5)->by($r->ip().'|'.mb_strtolower((string) $r->input('correo'))));
+        RateLimiter::for('acceso', fn (Request $r) => [
+            Limit::perMinute(5)->by($r->ip().'|'.mb_strtolower((string) $r->input('correo'))),
+            Limit::perMinute(20)->by('ip:'.$r->ip()),
+        ]);
     }
 }

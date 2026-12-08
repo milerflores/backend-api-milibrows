@@ -72,8 +72,10 @@ class CajaService
         abort_if($motivo === '', 422, 'Indique el motivo de la anulación.');
 
         return DB::transaction(function () use ($u, $idCobro, $motivo) {
+            $idCita = Cobro::whereKey($idCobro)->value('id_cita');
+            abort_unless($idCita, 404, 'Cobro no encontrado.');
+            $cita = Cita::lockForUpdate()->findOrFail($idCita);
             $cobro = Cobro::lockForUpdate()->findOrFail($idCobro);
-            $cita = Cita::lockForUpdate()->findOrFail($cobro->id_cita);
             abort_if(AnulacionCobro::where('id_cobro', $cobro->id)->lockForUpdate()->exists(), 409, 'El cobro ya fue anulado.');
 
             AnulacionCobro::create([

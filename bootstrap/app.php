@@ -48,7 +48,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 $mensaje = match ($status) {
                     401 => 'Debe iniciar sesión.', 403 => $original['message'] ?? 'Acceso no autorizado.',
                     404 => 'Registro o ruta no encontrado.', 419 => 'El token CSRF es inválido o expiró.',
-                    422 => 'Los datos no son válidos.', 429 => 'Demasiados intentos. Intente más tarde.',
+                    422 => isset($original['errors'])
+                        ? 'Los datos no son válidos.'
+                        : ($original['mensaje'] ?? (filled($original['message'] ?? null) ? $original['message'] : 'Los datos no son válidos.')),
+                    429 => 'Demasiados intentos. Intente más tarde.',
                     default => $status >= 500 ? 'Error interno del servidor.' : ($original['mensaje'] ?? $original['message'] ?? 'No se pudo completar la operación.'),
                 };
                 $datos = ['mensaje' => $mensaje];

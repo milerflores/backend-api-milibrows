@@ -227,6 +227,10 @@ class AgendaService
                 return $c->fresh(self::RELACIONES_CITA);
             }
 
+            if ($estado === 'realizado') {
+                $inicioActual = $c->fechaHoraInicio();
+                abort_if($inicioActual && $inicioActual->isFuture(), 409, 'La atención aún no ha comenzado.');
+            }
             if (in_array($estado, ['cancelado', 'no_realizado'], true)) {
                 abort_if(empty(trim((string) ($d['motivo_estado_servicio'] ?? ''))), 422, 'Indique el motivo.');
             }
@@ -255,12 +259,7 @@ class AgendaService
                     'estado' => 'completada',
                     'numero_revision' => $c->numero_revision + 1,
                 ]);
-                $this->registrarHistorial($c, $u, 'completada', null, [
-                    'servicios' => $c->servicios->map(fn (ServicioCita $item) => [
-                        'id' => $item->id,
-                        'estado_servicio' => $item->estado_servicio,
-                    ])->all(),
-                ]);
+                $this->registrarHistorial($c, $u, 'completada', null);
                 app(AvisosService::class)->invalidar($c);
             }
 
@@ -294,6 +293,7 @@ class AgendaService
     {
         return DB::transaction(function () use ($u, $idCita, $idServicioCita, $d) {
             $c = Cita::with(['servicios', 'cobros.anulacion'])->lockForUpdate()->findOrFail($idCita);
+            abort_if(in_array($c->estado, ['cancelada', 'no_asistio'], true), 409, 'No se puede modificar descuentos de una cita cancelada o con inasistencia.');
             abort_if($c->cobros->contains(fn ($co) => ! $co->anulado), 409, 'No se puede modificar descuentos de una cita con cobros vigentes.');
             $sc = ServicioCita::lockForUpdate()->where('id_cita', $c->id)->findOrFail($idServicioCita);
             if (! empty($d['id_motivo_descuento'])) {
@@ -324,6 +324,7 @@ class AgendaService
     {
         return DB::transaction(function () use ($idCita, $idServicioCita) {
             $c = Cita::with('cobros.anulacion')->lockForUpdate()->findOrFail($idCita);
+            abort_if(in_array($c->estado, ['cancelada', 'no_asistio'], true), 409, 'No se puede modificar descuentos de una cita cancelada o con inasistencia.');
             abort_if($c->cobros->contains(fn ($co) => ! $co->anulado), 409, 'No se puede eliminar descuentos de una cita con cobros vigentes.');
             $sc = ServicioCita::lockForUpdate()->where('id_cita', $c->id)->findOrFail($idServicioCita);
             DescuentoManualServicio::where('id_servicio_cita', $sc->id)->delete();
@@ -338,6 +339,10 @@ class AgendaService
         $cambiosPorId = collect($d['servicios'] ?? [])->keyBy('id_servicio_cita');
         $pendientes = $c->servicios->whereIn('estado_servicio', ['pendiente', 'en_proceso']);
         abort_if($pendientes->isEmpty(), 409, 'No hay servicios pendientes para reprogramar.');
+        $idsPendientes = $pendientes->pluck('id')->all();
+        foreach ($cambiosPorId->keys() as $idSolicitado) {
+            abort_unless(in_array((int) $idSolicitado, $idsPendientes, true), 422, 'Alguno de los servicios indicados no es válido o ya fue finalizado.');
+        }
 
         $empleadosIds = $pendientes->map(fn ($sc) => $cambiosPorId[$sc->id]['id_empleado'] ?? $sc->id_empleado)
             ->unique()->sort()->values()->all();

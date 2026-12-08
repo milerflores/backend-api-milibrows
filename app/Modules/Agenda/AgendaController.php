@@ -41,10 +41,25 @@ class AgendaController extends Controller
         return ['datos' => $empleados];
     }
 
+    private function esAdminHabilitado(Request $r): bool
+    {
+        $u = $r->user('sanctum');
+        if (! $u || ! $u->activo || ! $u->es('administracion')) {
+            return false;
+        }
+        if ($u->empleado && ! $u->empleado->activo) {
+            return false;
+        }
+
+        return $r->hasSession()
+            && $u->tieneSegundoFactorConfirmado()
+            && (int) $r->session()->get('mfa_usuario') === $u->id;
+    }
+
     public function imagenEstilista(Request $r, int $id)
     {
         $e = Empleado::with('usuario.roles')->findOrFail($id);
-        $esAdmin = $r->user('sanctum')?->es('administracion') ?? false;
+        $esAdmin = $this->esAdminHabilitado($r);
         $esPublica = $e->activo && $e->admite_reservas && ($e->usuario?->activo ?? false) && $e->usuario->es('estilista');
         abort_unless($esAdmin || $esPublica, 404);
         abort_unless($e->imagen_ruta && Storage::disk('public')->exists($e->imagen_ruta), 404);
@@ -58,7 +73,7 @@ class AgendaController extends Controller
     public function imagen(Request $r, int $id)
     {
         $s = Servicio::findOrFail($id);
-        $esAdmin = $r->user('sanctum')?->es('administracion') ?? false;
+        $esAdmin = $this->esAdminHabilitado($r);
         abort_unless($esAdmin || $s->activo, 404);
         abort_unless($s->imagen_ruta && Storage::disk('public')->exists($s->imagen_ruta), 404);
 

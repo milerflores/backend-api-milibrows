@@ -137,7 +137,7 @@ class AdministracionController extends Controller
     public function crearCierreEstudio(Request $r)
     {
         $d = $r->validate([
-            'fecha' => 'required|date_format:Y-m-d',
+            'fecha' => 'required|date_format:Y-m-d|after_or_equal:today',
             'hora_inicio' => 'nullable|required_with:hora_fin|date_format:H:i',
             'hora_fin' => 'nullable|required_with:hora_inicio|date_format:H:i|after:hora_inicio',
             'motivo' => 'required|string|max:255',
