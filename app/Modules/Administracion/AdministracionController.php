@@ -11,6 +11,7 @@ use App\Models\Cobro;
 use App\Models\ConfiguracionEstudio;
 use App\Models\HorarioEstudio;
 use App\Models\Insumo;
+use App\Models\NivelFidelizacion;
 use App\Models\Servicio;
 use App\Models\ServicioCita;
 use App\Modules\Personal\Horarios;
@@ -174,6 +175,20 @@ class AdministracionController extends Controller
         return ['datos' => ConfiguracionEstudio::findOrFail(1)];
     }
 
+    public function infoPublica()
+    {
+        $cfg = ConfiguracionEstudio::findOrFail(1);
+
+        return ['datos' => [
+            'monto_por_punto' => $cfg->monto_por_punto,
+            'horarios' => HorarioEstudio::orderBy('dia_semana')->orderBy('hora_inicio')->get(),
+            'niveles' => NivelFidelizacion::where('activo', true)
+                ->orderBy('puntos_minimos')
+                ->orderBy('id')
+                ->get(['id', 'nombre', 'puntos_minimos', 'porcentaje_descuento', 'activo']),
+        ]];
+    }
+
     public function guardarConfiguracion(Request $r)
     {
         $d = $r->validate([
@@ -252,12 +267,71 @@ class AdministracionController extends Controller
             }
         }
 
+        $idsCitas = (clone $citas)->select('id');
+        $idsCitasCompletadas = (clone $citas)->where('estado', 'completada')->select('id');
+
+        $topServicios = DB::table('servicios_cita as sc')
+            ->join('servicios as s', 's.id', '=', 'sc.id_servicio')
+            ->leftJoin('descuentos_manuales_servicio as dm', 'dm.id_servicio_cita', '=', 'sc.id')
+            ->whereIn('sc.id_cita', $idsCitas)
+            ->where('sc.estado_servicio', 'realizado')
+            ->selectRaw('sc.id_servicio, s.nombre, COUNT(*) as cantidad, ROUND(COALESCE(SUM(sc.precio_lista - sc.monto_descuento_automatico - COALESCE(dm.monto, 0)), 0), 2) as total')
+            ->groupBy('sc.id_servicio', 's.nombre')
+            ->orderByDesc('cantidad')
+            ->orderByDesc('total')
+            ->limit(8)
+            ->get();
+
+        $porEstilista = DB::table('servicios_cita as sc')
+            ->join('empleados as e', 'e.id', '=', 'sc.id_empleado')
+            ->join('usuarios as u', 'u.id', '=', 'e.id_usuario')
+            ->join('personas as p', 'p.id', '=', 'u.id_persona')
+            ->leftJoin('descuentos_manuales_servicio as dm', 'dm.id_servicio_cita', '=', 'sc.id')
+            ->whereIn('sc.id_cita', $idsCitas)
+            ->where('sc.estado_servicio', 'realizado')
+            ->selectRaw("sc.id_empleado, TRIM(CONCAT(p.nombre, ' ', p.apellido_paterno, ' ', COALESCE(p.apellido_materno, ''))) as nombre, COUNT(*) as servicios_realizados, ROUND(COALESCE(SUM(sc.precio_lista - sc.monto_descuento_automatico - COALESCE(dm.monto, 0)), 0), 2) as total")
+            ->groupBy('sc.id_empleado', 'p.nombre', 'p.apellido_paterno', 'p.apellido_materno')
+            ->orderByDesc('total')
+            ->get();
+
+        $totalRealizadoCompletadas = (float) DB::table('servicios_cita as sc')
+            ->leftJoin('descuentos_manuales_servicio as dm', 'dm.id_servicio_cita', '=', 'sc.id')
+            ->whereIn('sc.id_cita', $idsCitasCompletadas)
+            ->where('sc.estado_servicio', 'realizado')
+            ->selectRaw('COALESCE(SUM(sc.precio_lista - sc.monto_descuento_automatico - COALESCE(dm.monto, 0)), 0) as total')
+            ->value('total');
+
+        $totalPagadoCompletadas = (float) Cobro::vigentes()
+            ->whereIn('id_cita', $idsCitasCompletadas)
+            ->sum('importe');
+
+        $saldoPendiente = max(0, round($totalRealizadoCompletadas - $totalPagadoCompletadas, 2));
+
+        $ingresosPorMetodo = (clone $cobros)
+            ->join('metodos_pago as mp', 'mp.id', '=', 'cobros.id_metodo_pago')
+            ->selectRaw('cobros.id_metodo_pago, mp.nombre, ROUND(SUM(cobros.importe), 2) as total, COUNT(*) as cantidad')
+            ->groupBy('cobros.id_metodo_pago', 'mp.nombre')
+            ->orderByDesc('total')
+            ->get();
+
+        $ingresosPorFecha = (clone $cobros)
+            ->selectRaw('DATE(fecha_cobro) as fecha, ROUND(SUM(importe), 2) as total')
+            ->groupByRaw('DATE(fecha_cobro)')
+            ->orderBy('fecha')
+            ->get();
+
         return ['datos' => [
             'citas' => (clone $citas)->count(),
             'estados' => (clone $citas)->selectRaw('estado, COUNT(*) as cantidad')->groupBy('estado')->get(),
-            'servicios_realizados' => ServicioCita::whereIn('id_cita', (clone $citas)->select('id'))->where('estado_servicio', 'realizado')->count(),
-            'visitas' => ServicioCita::whereIn('id_cita', (clone $citas)->select('id'))->where('estado_servicio', 'realizado')->distinct()->count('id_cita'),
-            'ingresos' => number_format((float) $cobros->sum('importe'), 2, '.', ''),
+            'servicios_realizados' => ServicioCita::whereIn('id_cita', $idsCitas)->where('estado_servicio', 'realizado')->count(),
+            'visitas' => ServicioCita::whereIn('id_cita', $idsCitas)->where('estado_servicio', 'realizado')->distinct()->count('id_cita'),
+            'ingresos' => number_format((float) (clone $cobros)->sum('importe'), 2, '.', ''),
+            'saldo_pendiente' => number_format($saldoPendiente, 2, '.', ''),
+            'total_clientes' => DB::table('clientes')->count(),
+            'ingresos_por_fecha' => $ingresosPorFecha,
+            'ingresos_por_metodo' => $ingresosPorMetodo,
+            'top_servicios' => $topServicios,
+            'por_estilista' => $porEstilista,
             'alertas_reposicion' => Insumo::with('categoria')->where('activo', true)->whereColumn('existencias_actuales', '<=', 'existencias_minimas')->get(),
         ]];
     }

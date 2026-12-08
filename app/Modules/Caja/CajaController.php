@@ -81,7 +81,12 @@ class CajaController extends Controller
         return ['datos' => [
             'total' => number_format((float) (clone $q)->sum('importe'), 2, '.', ''),
             'cantidad' => (clone $q)->count(),
-            'por_metodo' => (clone $q)->selectRaw('id_metodo_pago, SUM(importe) as total, COUNT(*) as cantidad')->groupBy('id_metodo_pago')->get(),
+            'por_metodo' => (clone $q)
+                ->join('metodos_pago as mp', 'mp.id', '=', 'cobros.id_metodo_pago')
+                ->selectRaw('cobros.id_metodo_pago, mp.nombre, SUM(cobros.importe) as total, COUNT(*) as cantidad')
+                ->groupBy('cobros.id_metodo_pago', 'mp.nombre')
+                ->orderByDesc('total')
+                ->get(),
             'por_fecha' => (clone $q)->selectRaw('DATE(fecha_cobro) as fecha, SUM(importe) as total')->groupByRaw('DATE(fecha_cobro)')->orderBy('fecha')->get(),
         ]];
     }

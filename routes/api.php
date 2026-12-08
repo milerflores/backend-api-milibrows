@@ -19,6 +19,7 @@ Route::prefix('v1')->group(function () {
     Route::get('estilistas', [Agenda::class, 'estilistas']);
     Route::get('estilistas/{id}/imagen', [Agenda::class, 'imagenEstilista'])->whereNumber('id');
     Route::get('horario-estudio', [Administracion::class, 'horario']);
+    Route::get('estudio', [Administracion::class, 'infoPublica']);
     Route::get('disponibilidad', [Agenda::class, 'disponibilidad'])->middleware('throttle:60,1');
 
     Route::middleware(['auth:sanctum', 'habilitado'])->group(function () {
