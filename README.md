@@ -4,12 +4,12 @@ API REST monolítica modular desarrollada en **Laravel 13**, **PHP 8.3+** y **My
 
 ## Características principales
 
-- **Identidad y acceso (`/api/v1/acceso`)**: registro con vinculación de ficha libre por DNI, sesiones web con cookies Sanctum + CSRF, tokens Bearer para app móvil (`cliente:movil`), recuperación de contraseña y autenticación multifactor (TOTP + códigos de recuperación, obligatoria para Administración).
-- **Agenda multi-especialista (`/api/v1/citas`, `/api/v1/disponibilidad`)**: reservas con uno o varios servicios y distintas estilistas por servicio, validación transaccional de horarios, reprogramación, estados individuales (`pendiente`, `en_proceso`, `realizado`, `cancelado`, `no_realizado`), notas internas e historial de revisiones.
-- **Cobros y descuentos (`/api/v1/caja`)**: cobros directos totales o parciales (Efectivo, Yape, Plin, Tarjeta, Transferencia), anulación con reversión/reajuste de puntos, descuentos automáticos por nivel, descuentos manuales por servicio y reportes de ingresos.
-- **Fidelización por puntos (`/api/v1/fidelizacion`)**: acumulación de puntos sobre importes efectivamente pagados (`monto_por_punto` configurable), niveles **Glow**, **Golden** y **VIP**, ledger inmutable de movimientos (`ganado`, `reversion`, `ajuste`) y motivos de descuento.
-- **Inventario (`/api/v1/inventario`)**: control en unidades enteras, alertas de reposición, movimientos (`entrada`, `salida`, `devolucion`, `ajuste`), entregas a estilistas y registro de agotamiento.
-- **Notificaciones**: envío de confirmaciones y recordatorios por correo en un único intento (sin reintentos automáticos), invalidados automáticamente al cancelar o reprogramar.
+- **Identidad y acceso (`/api/v1/acceso`)**: registro con tipo y número de documento (`DNI`, `CE`, `PAS` desde `/api/v1/tipos-documento`) y vinculación de ficha libre, sesiones web con cookies Sanctum + CSRF, tokens Bearer para app móvil (`cliente:movil`), cambio de contraseña autenticado (`PUT /api/v1/acceso/contrasena`), restablecimiento con límite de 5 intentos (`codigos_restablecimiento`) y autenticación de dos factores TOTP (`pragmarx/google2fa` + `bacon/bacon-qr-code`) en tablas dedicadas (`autenticacion_dos_factores`, `codigos_respaldo`) con regeneración de códigos de respaldo.
+- **Agenda multi-especialista (`/api/v1/citas`, `/api/v1/disponibilidad`)**: reservas con uno o varios servicios y distintas estilistas por servicio, validación transaccional contra horarios del estudio, cierres excepcionales (`cierres_estudio`), horarios y ausencias de empleados (`horarios_empleados`, `ausencias_empleados`), reprogramación, estados individuales (`pendiente`, `en_proceso`, `realizado`, `cancelado`, `no_realizado`), notas por servicio (`notas_servicio`) e historial de revisiones.
+- **Cobros y descuentos (`/api/v1/caja`)**: cobros directos totales o parciales (Efectivo, Yape, Plin, Tarjeta, Transferencia), anulaciones en tabla dedicada (`anulaciones_cobro`) con reversión/reajuste de puntos, descuentos automáticos por nivel, descuentos manuales por servicio (`descuentos_manuales_servicio`) y reportes de ingresos.
+- **Fidelización por puntos (`/api/v1/fidelizacion`)**: acumulación de puntos sobre importes efectivamente pagados (`monto_por_punto` en `configuracion_estudio`), CRUD de niveles de fidelización (inicialmente **Glow**, **Golden** y **VIP**), ledger inmutable de movimientos (`ganado`, `reversion`, `ajuste`) y motivos de descuento.
+- **Inventario (`/api/v1/inventario`)**: control en unidades enteras, alertas de reposición, movimientos (`entrada`, `salida`, `devolucion`, `ajuste`), entregas agrupadas a estilistas (`entregas_insumos` + `asignaciones_insumos`) y registro de agotamiento.
+- **Notificaciones**: canales configurables (`canales_notificacion`: correo, WhatsApp, SMS), envío de confirmaciones y recordatorios por correo en un único intento, invalidados automáticamente al cancelar o reprogramar.
 
 ## Requisitos previos
 
@@ -93,7 +93,7 @@ DB_DATABASE=milibrows_pruebas php artisan test
 
 ## Contrato OpenAPI
 
-El contrato vigente (**v2.0.0**, 58 rutas / 77 operaciones bajo `/api/v1`) se encuentra en [`docs/openapi.yaml`](docs/openapi.yaml). Para regenerarlo tras cambios en rutas o esquemas:
+El contrato vigente (**72 rutas / 98 operaciones** bajo `/api/v1`) se encuentra en [`docs/openapi.yaml`](docs/openapi.yaml) (sincronizado con `../shared/api/openapi.yaml`). Para regenerarlo tras cambios en rutas o esquemas:
 
 ```bash
 node scripts/generar-openapi.cjs
@@ -104,23 +104,22 @@ node scripts/generar-openapi.cjs
 ```text
 app/
 ├── Console/Commands/    # Comando milibrows:crear-admin
-├── Http/Middleware/     # AccesoHabilitado (MFA, roles, versión de sesión), RolRequerido, SoloSesionWeb
-├── Models/              # Modelos Eloquent alineados al esquema físico en español
+├── Http/Middleware/     # AccesoHabilitado (MFA, roles), RolRequerido, SoloSesionWeb
+├── Models/              # 35 tablas de negocio normalizadas en español
 ├── Modules/
-│   ├── Acceso/          # Login, registro, MFA, recuperación y tokens móviles
-│   ├── Administracion/  # Catálogo, configuración del estudio, horarios y resumen
-│   ├── Agenda/          # Disponibilidad, reservas multi-estilista, reprogramación y descuentos manuales
-│   ├── Avisos/          # Confirmaciones y recordatorios por correo
-│   ├── Caja/            # Cobros parciales, anulaciones, métodos de pago e ingresos
+│   ├── Acceso/          # Login, registro, cambio/restablecimiento de contraseña, 2FA TOTP y tokens móviles
+│   ├── Administracion/  # Catálogo, configuración del estudio, horarios, cierres excepcionales y canales de notificación
+│   ├── Agenda/          # Disponibilidad, reservas multi-estilista, reprogramación, notas y descuentos manuales
+│   ├── Avisos/          # Confirmaciones y recordatorios por canal
+│   ├── Caja/            # Cobros, anulaciones, métodos de pago e ingresos
 │   ├── Clientes/        # Fichas, perfil, historial, pagos y fidelización
-│   ├── Fidelizacion/    # Niveles, puntos, ajustes y motivos de descuento
-│   ├── Inventario/      # Insumos, movimientos en unidades enteras y asignaciones
-│   └── Personal/        # Empleados, cuentas, jornadas y servicios habilitados
+│   ├── Fidelizacion/    # CRUD de niveles, puntos, ajustes y motivos de descuento
+│   ├── Inventario/      # Insumos, movimientos en unidades enteras, entregas y asignaciones
+│   └── Personal/        # Empleados, cuentas, horarios, ausencias y servicios habilitados
 ├── Policies/            # CitaPolicy
-└── Support/             # Helpers de paginación y conversión monetaria
+└── Support/             # Helpers de paginación, validación de documentos y conversión monetaria
 database/
-├── cambios/             # Scripts SQL de integridad, triggers y procedimientos
-├── migrations/          # Migraciones ordenadas (incluye Yape y Plin)
+├── migrations/          # Base limpia: esquema (35 tablas), triggers/procedimientos y catálogos iniciales
 ├── modelo/              # Esquema físico exportado (DBML, JSON, SQL)
 └── seeders/             # DatabaseSeeder y DatosPruebaSeeder
 ```

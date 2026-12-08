@@ -221,7 +221,7 @@ class AgendaController extends Controller
     public function estadoServicio(Request $r, int $id, int $idServicioCita, AgendaService $agenda)
     {
         $d = $r->validate([
-            'estado_servicio' => 'required|in:en_proceso,realizado,cancelado,no_realizado',
+            'estado_servicio' => 'required|in:pendiente,en_proceso,realizado,cancelado,no_realizado',
             'motivo_estado_servicio' => 'nullable|string|max:2000',
         ]);
 

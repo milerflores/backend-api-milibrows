@@ -209,7 +209,8 @@ class DatosPruebaSeeder extends Seeder
         if ($c = Cita::where('id_cliente', $cliente->id)->whereDate('fecha', $inicio->format('Y-m-d'))->first()) {
             return $c;
         }
-        $nivel = NivelFidelizacion::where('puntos_minimos', 0)->first();
+        $tieneCuenta = $cliente->persona?->usuario !== null;
+        $nivel = $tieneCuenta ? NivelFidelizacion::where('puntos_minimos', 0)->first() : null;
         $c = Cita::create([
             'id_cliente' => $cliente->id,
             'id_usuario_creador' => $autor->id,

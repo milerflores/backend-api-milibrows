@@ -58,7 +58,8 @@ class AgendaService
                 ->servicios($items->pluck('id_servicio')->all())
                 ->keyBy('id');
 
-            $nivel = $this->fidelizacion->nivelActual($cliente->id);
+            $tieneCuenta = $cliente->persona?->usuario !== null;
+            $nivel = $tieneCuenta ? $this->fidelizacion->nivelActual($cliente->id) : null;
 
             $bloquesPorEmpleado = [];
             $preparados = [];
@@ -76,7 +77,12 @@ class AgendaService
                     abort_if($inicio < $otroFin && $fin > $otroIni, 409, 'Los servicios seleccionados se superponen para la misma estilista.');
                 }
                 $bloquesPorEmpleado[$e->id][] = [$inicio, $fin];
-                $cotizacion = $this->fidelizacion->cotizarConNivel($nivel, $s->precio);
+                $cotizacion = $nivel
+                    ? $this->fidelizacion->cotizarConNivel($nivel, $s->precio)
+                    : [
+                        'precio_lista' => number_format(round((float) $s->precio, 2), 2, '.', ''),
+                        'monto_descuento_automatico' => '0.00',
+                    ];
                 $preparados[] = [
                     'id_servicio' => $s->id,
                     'id_empleado' => $e->id,
@@ -92,7 +98,7 @@ class AgendaService
             $c = Cita::create([
                 'id_cliente' => $cliente->id,
                 'id_usuario_creador' => $u->id,
-                'id_nivel' => $nivel->id,
+                'id_nivel' => $nivel?->id,
                 'fecha' => $fecha->format('Y-m-d'),
                 'origen' => $origen,
                 'estado' => 'confirmada',
@@ -202,10 +208,25 @@ class AgendaService
             abort_unless($c->estado === 'confirmada', 409, 'La cita ya tiene un estado final.');
             $sc = $c->servicios->firstWhere('id', $idServicioCita);
             abort_unless($sc, 404, 'Servicio no encontrado en la cita.');
-            if ($u->es('estilista') && ! $u->es('administracion', 'recepcion')) {
-                abort_unless($u->empleado?->id === $sc->id_empleado, 403, 'Solo puede actualizar sus propios servicios.');
-            }
+            abort_unless(
+                $u->es('estilista') && $u->empleado?->id === $sc->id_empleado,
+                403,
+                'Solo la estilista asignada puede actualizar el estado de este servicio.'
+            );
+
             $estado = $d['estado_servicio'];
+            if ($estado === 'pendiente') {
+                abort_unless($sc->estado_servicio === 'en_proceso', 409, 'Solo se puede reiniciar un servicio en proceso.');
+                $sc->update([
+                    'estado_servicio' => 'pendiente',
+                    'fecha_inicio_real' => null,
+                    'fecha_fin_real' => null,
+                    'motivo_estado_servicio' => null,
+                ]);
+
+                return $c->fresh(self::RELACIONES_CITA);
+            }
+
             if (in_array($estado, ['cancelado', 'no_realizado'], true)) {
                 abort_if(empty(trim((string) ($d['motivo_estado_servicio'] ?? ''))), 422, 'Indique el motivo.');
             }
@@ -217,9 +238,31 @@ class AgendaService
                 $updates['fecha_inicio_real'] = now();
             }
             if (in_array($estado, ['realizado', 'cancelado', 'no_realizado'], true)) {
-                $updates['fecha_fin_real'] = now();
+                $ahora = now();
+                if ($estado === 'realizado' && ! $sc->fecha_inicio_real) {
+                    $updates['fecha_inicio_real'] = $ahora;
+                }
+                $updates['fecha_fin_real'] = $ahora;
             }
             $sc->update($updates);
+
+            $c->load('servicios');
+            $quedanAbiertos = $c->servicios->contains(
+                fn (ServicioCita $item) => in_array($item->estado_servicio, ['pendiente', 'en_proceso'], true)
+            );
+            if (! $quedanAbiertos && $c->servicios->contains('estado_servicio', 'realizado')) {
+                $c->update([
+                    'estado' => 'completada',
+                    'numero_revision' => $c->numero_revision + 1,
+                ]);
+                $this->registrarHistorial($c, $u, 'completada', null, [
+                    'servicios' => $c->servicios->map(fn (ServicioCita $item) => [
+                        'id' => $item->id,
+                        'estado_servicio' => $item->estado_servicio,
+                    ])->all(),
+                ]);
+                app(AvisosService::class)->invalidar($c);
+            }
 
             return $c->fresh(self::RELACIONES_CITA);
         }, 3);

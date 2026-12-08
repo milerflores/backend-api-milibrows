@@ -18,6 +18,7 @@ Route::prefix('v1')->group(function () {
     Route::get('servicios/{id}/imagen', [Agenda::class, 'imagen'])->whereNumber('id');
     Route::get('estilistas', [Agenda::class, 'estilistas']);
     Route::get('estilistas/{id}/imagen', [Agenda::class, 'imagenEstilista'])->whereNumber('id');
+    Route::get('horario-estudio', [Administracion::class, 'horario']);
     Route::get('disponibilidad', [Agenda::class, 'disponibilidad'])->middleware('throttle:60,1');
 
     Route::middleware(['auth:sanctum', 'habilitado'])->group(function () {
@@ -115,7 +116,7 @@ Route::prefix('v1')->group(function () {
             Route::post('citas/{id}/'.$accion, [Agenda::class, 'cambiar'])->whereNumber('id')->middleware('sesion.web');
         }
         Route::patch('citas/{id}/servicios/{idServicioCita}', [Agenda::class, 'estadoServicio'])
-            ->whereNumber(['id', 'idServicioCita'])->middleware('sesion.web');
+            ->whereNumber(['id', 'idServicioCita'])->middleware(['sesion.web', 'rol:estilista']);
         Route::put('citas/{id}/servicios/{idServicioCita}/nota', [Agenda::class, 'guardarNotaServicio'])
             ->whereNumber(['id', 'idServicioCita'])->middleware('sesion.web');
     });

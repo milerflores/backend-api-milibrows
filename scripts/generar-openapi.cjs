@@ -155,6 +155,7 @@ imagenServicio.responses['200']={description:'Imagen del servicio.',content:Obje
 op('get','/estilistas','Consultar estilistas disponibles para reserva',{access:'publico',session:false,result:arr(ref('EstilistaPublica'))});
 const imagenEstilista=op('get','/estilistas/{id}/imagen','Consultar foto de la estilista',{access:'publico',session:false});
 imagenEstilista.responses['200']={description:'Imagen de la estilista.',content:Object.fromEntries(['image/jpeg','image/png','image/webp'].map(type=>[type,{schema:str({format:'binary'})}]))};
+op('get','/horario-estudio','Consultar días y horarios de atención del estudio',{access:'publico',session:false,result:arr(ref('Horario'))});
 op('get','/disponibilidad','Consultar estilistas e intervalos libres (descuenta cierres y ausencias)',{access:'publico',session:false,result:arr(ref('Disponibilidad')),query:[['fecha',day],['ids_servicios[]',ids],['id_empleado',integer()]]});
 
 op('post','/citas','Crear una cita confirmada (soporta múltiples especialistas)',{access:'Cliente, Administración con MFA o Recepción.',session:false,request:ref('Reserva'),result:ref('Cita'),code:201});
@@ -165,7 +166,7 @@ op('post','/citas/{id}/reprogramar','Reprogramar cita confirmada',{access:'Clien
 op('post','/citas/{id}/cancelar','Cancelar cita confirmada',{access:'compartido',session:false,request:obj({motivo:nullable(text)}),result:ref('Cita')});
 op('post','/citas/{id}/completar','Registrar resultado y notas por servicio y completar cita',{access:'Administración con MFA, Recepción o Estilista asignada; sesión web.',request:obj({servicios:arr(ref('ResultadoServicio'))},['servicios']),result:ref('Cita')});
 op('post','/citas/{id}/marcar-inasistencia','Marcar inasistencia desde la hora de inicio',{access:'Administración con MFA, Recepción o Estilista asignada; sesión web.',result:ref('Cita')});
-op('patch','/citas/{id}/servicios/{idServicioCita}','Actualizar estado individual de un servicio de la cita',{access:'Administración con MFA, Recepción o Estilista asignada; sesión web.',request:obj({estado_servicio:str({enum:['en_proceso','realizado','cancelado','no_realizado']}),motivo_estado_servicio:nullable(text)},['estado_servicio']),result:ref('Cita')});
+op('patch','/citas/{id}/servicios/{idServicioCita}','Iniciar, terminar o reiniciar un servicio individual (solo estilista asignada; autocompleta la cita al finalizar el último servicio)',{access:'Estilista asignada al servicio; sesión web.',request:obj({estado_servicio:str({enum:['pendiente','en_proceso','realizado','cancelado','no_realizado']}),motivo_estado_servicio:nullable(text)},['estado_servicio']),result:ref('Cita')});
 op('put','/citas/{id}/servicios/{idServicioCita}/nota','Registrar o actualizar nota clínica/tratamiento de un servicio',{access:'Administración con MFA, Recepción o Estilista asignada; sesión web.',request:ref('NotaServicioSolicitud'),result:ref('Cita')});
 op('put','/citas/{id}/servicios/{idServicioCita}/descuento-manual','Aplicar o actualizar descuento manual (> 0) antes del cobro',{access:'recepcion',request:ref('DescuentoManualSolicitud'),result:ref('Cita')});
 op('delete','/citas/{id}/servicios/{idServicioCita}/descuento-manual','Eliminar descuento manual antes del cobro',{access:'recepcion',result:ref('Cita')});

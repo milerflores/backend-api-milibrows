@@ -1525,6 +1525,77 @@ paths:
           schema:
             type: "integer"
             minimum: 1
+  "/horario-estudio":
+    get:
+      operationId: "get__horario_estudio"
+      summary: "Consultar días y horarios de atención del estudio"
+      tags:
+        - "horario-estudio"
+      description: "Público."
+      security: []
+      "x-permisos": "Público."
+      responses:
+        "200":
+          description: "Operación correcta"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  datos:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/Horario"
+                required:
+                  - "datos"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/disponibilidad":
     get:
       operationId: "get__disponibilidad"
@@ -2393,14 +2464,14 @@ paths:
   "/citas/{id}/servicios/{idServicioCita}":
     patch:
       operationId: "patch__citas_id_servicios_id_ervicio_ita"
-      summary: "Actualizar estado individual de un servicio de la cita"
+      summary: "Iniciar, terminar o reiniciar un servicio individual (solo estilista asignada; autocompleta la cita al finalizar el último servicio)"
       tags:
         - "citas"
-      description: "Administración con MFA, Recepción o Estilista asignada; sesión web."
+      description: "Estilista asignada al servicio; sesión web."
       security:
         -
           sesionWeb: []
-      "x-permisos": "Administración con MFA, Recepción o Estilista asignada; sesión web."
+      "x-permisos": "Estilista asignada al servicio; sesión web."
       responses:
         "200":
           description: "Operación correcta"
@@ -2493,6 +2564,7 @@ paths:
                 estado_servicio:
                   type: "string"
                   enum:
+                    - "pendiente"
                     - "en_proceso"
                     - "realizado"
                     - "cancelado"
