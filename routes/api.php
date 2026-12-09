@@ -55,6 +55,10 @@ Route::prefix('v1')->group(function () {
             Route::post('administracion/servicios', [Administracion::class, 'guardarServicio']);
             Route::patch('administracion/servicios/{id}', [Administracion::class, 'guardarServicio'])->whereNumber('id');
             Route::delete('administracion/servicios/{id}', [Administracion::class, 'eliminarServicio'])->whereNumber('id');
+            Route::get('administracion/categorias-servicio', [Administracion::class, 'categoriasServicio']);
+            Route::post('administracion/categorias-servicio', [Administracion::class, 'guardarCategoriaServicio']);
+            Route::patch('administracion/categorias-servicio/{id}', [Administracion::class, 'guardarCategoriaServicio'])->whereNumber('id');
+            Route::delete('administracion/categorias-servicio/{id}', [Administracion::class, 'eliminarCategoriaServicio'])->whereNumber('id');
             Route::get('configuracion/estudio', [Administracion::class, 'configuracion']);
             Route::put('configuracion/estudio', [Administracion::class, 'guardarConfiguracion']);
             Route::get('configuracion/horario-estudio', [Administracion::class, 'horario']);

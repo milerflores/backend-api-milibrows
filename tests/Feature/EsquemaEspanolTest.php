@@ -37,6 +37,7 @@ class EsquemaEspanolTest extends TestCase
             'historial_cita',
             'movimientos_puntos',
             'motivos_descuento',
+            'categorias_servicio',
         ] as $tablaNueva) {
             $this->assertTrue(Schema::hasTable($tablaNueva), "Falta la tabla {$tablaNueva}");
         }

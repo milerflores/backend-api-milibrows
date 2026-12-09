@@ -35,8 +35,11 @@ const schemas = {
  Restablecimiento:obj({correo:email,token:str(),contrasena:password,contrasena_confirmacion:password},['correo','token','contrasena','contrasena_confirmacion']),
  TokenSolicitud:obj({correo:email,contrasena:str({writeOnly:true}),nombre_dispositivo:str({maxLength:100})},['correo','contrasena','nombre_dispositivo']),
  Token:obj({token:str(),tipo:str({const:'Bearer'}),perfil:ref('Perfil')}),
- Servicio:obj({...stamp,nombre:name,descripcion:nullable(str({maxLength:5000})),imagen_url:nullable(str({format:'uri-reference'})),precio:money,duracion_minutos:integer({maximum:720}),activo:bool}),
- ServicioSolicitud:obj({nombre:name,descripcion:nullable(str({maxLength:5000})),eliminar_imagen:bool,precio:amount,duracion_minutos:integer({maximum:720}),activo:bool},['nombre','precio','duracion_minutos']),
+ CategoriaServicio:obj({id:integer(),nombre:shortName,orden:integer({minimum:0,maximum:65535})}),
+ CategoriaServicioAdmin:obj({id:integer(),nombre:shortName,orden:integer({minimum:0,maximum:65535}),servicios_count:integer({minimum:0})}),
+ CategoriaServicioSolicitud:obj({nombre:shortName,orden:integer({minimum:0,maximum:65535})},['nombre']),
+ Servicio:obj({...stamp,id_categoria:nullable(integer()),nombre:name,descripcion:nullable(str({maxLength:5000})),imagen_url:nullable(str({format:'uri-reference'})),precio:money,duracion_minutos:integer({maximum:720}),activo:bool}),
+ ServicioSolicitud:obj({id_categoria:nullable(integer()),nombre:name,descripcion:nullable(str({maxLength:5000})),eliminar_imagen:bool,precio:amount,duracion_minutos:integer({maximum:720}),activo:bool},['nombre','precio','duracion_minutos']),
  EstilistaPublica:obj({id:integer(),nombre_completo:name,imagen_url:nullable(str({format:'uri-reference'})),ids_servicios:arr(integer())}),
  Disponibilidad:obj({id_empleado:integer(),nombre_completo:name,duracion_minutos:integer(),intervalos:arr(obj({hora_inicio:hora,hora_fin:hora,fecha_inicio:date,fecha_fin:date}))}),
  ServicioReserva:obj({id_servicio:integer(),id_empleado:integer(),hora_inicio:hora},['id_servicio','id_empleado','hora_inicio']),
@@ -72,7 +75,7 @@ const schemas = {
  MetodoPago:obj({id:integer(),codigo:str({enum:['efectivo','yape','plin','tarjeta','transferencia']}),nombre:name,activo:bool}),
  Cobro:obj({id:integer(),id_cita:integer(),id_metodo_pago:integer(),id_usuario_creador:integer(),importe:money,fecha_cobro:date,referencia_pago:nullable(name),anulado:bool,anulacion:nullable(ref('AnulacionCobro')),metodo:ref('MetodoPago')}),
  CobroSolicitud:obj({id_cita:integer(),id_metodo_pago:integer(),importe:amount,referencia_pago:nullable(name)},['id_cita','id_metodo_pago','importe']),
- Ingresos:obj({total:money,cantidad:integer({minimum:0}),por_metodo:arr(obj({id_metodo_pago:integer(),total:money,cantidad:integer({minimum:0})})),por_fecha:arr(obj({fecha:day,total:money}))}),
+ Ingresos:obj({total:money,cantidad:integer({minimum:0}),por_metodo:arr(obj({id_metodo_pago:integer(),nombre:shortName,total:money,cantidad:integer({minimum:0})})),por_fecha:arr(obj({fecha:day,total:money}))}),
  CategoriaInventario:obj({id:integer(),nombre:name}),
  Insumo:obj({...stamp,id_categoria:integer(),nombre:name,existencias_actuales:integer({minimum:0}),existencias_minimas:integer({minimum:0}),activo:bool,categoria:ref('CategoriaInventario')}),
  InsumoSolicitud:obj({id_categoria:integer(),nombre:name,existencias_minimas:integer({minimum:0}),activo:bool},['nombre','id_categoria']),
@@ -84,6 +87,7 @@ const schemas = {
  EntregaInsumo:obj({id:integer(),id_empleado:integer(),id_usuario_creador:integer(),observacion:nullable(name),fecha_creacion:date,empleado:obj({id:integer(),nombre_completo:name}),asignaciones:arr(ref('Asignacion'))}),
  DevolucionSolicitud:obj({cantidad:nullable(integer()),motivo:nullable(text)}),
  Nivel:obj({id:integer(),nombre:shortName,puntos_minimos:integer({minimum:0}),porcentaje_descuento:money,activo:bool}),
+ EstudioPublico:obj({monto_por_punto:money,horarios:arr(ref('HorarioEstudio')),niveles:arr(ref('Nivel'))}),
  NivelSolicitud:obj({nombre:shortName,puntos_minimos:integer({minimum:1}),porcentaje_descuento:amount,activo:bool},['nombre','puntos_minimos','porcentaje_descuento']),
  NivelActualizacion:obj({nombre:shortName,puntos_minimos:integer({minimum:0}),porcentaje_descuento:amount,activo:bool}),
  MotivoDescuento:obj({id:integer(),nombre:name,activo:bool}),
@@ -149,12 +153,13 @@ op('post','/acceso/segundo-factor/verificar','Verificar el segundo factor con TO
 op('post','/acceso/segundo-factor/codigos-respaldo','Regenerar códigos de respaldo de un solo uso (invalida los anteriores)',{access:'personal',request:obj({contrasena:str({writeOnly:true})},['contrasena']),result:obj({codigos_recuperacion:arr(str())})});
 op('put','/acceso/contrasena','Cambiar la contraseña del usuario autenticado (revoca otras sesiones y tokens)',{access:'autenticado',session:false,request:obj({contrasena_actual:str({writeOnly:true}),contrasena:str({minLength:10,writeOnly:true}),contrasena_confirmacion:str({minLength:10,writeOnly:true})},['contrasena_actual','contrasena','contrasena_confirmacion'])}).responses['200']=msg('Contraseña actualizada correctamente.');
 
-op('get','/servicios','Consultar catálogo activo de servicios',{access:'publico',session:false,result:arr(ref('Servicio'))});
+op('get','/servicios','Consultar catálogo activo de servicios y sus categorías',{access:'publico',session:false,result:arr(ref('Servicio')),extra:{categorias:arr(ref('CategoriaServicio'))},description:'Los servicios con id_categoria nulo se muestran como "Sin categoría".'});
 const imagenServicio=op('get','/servicios/{id}/imagen','Consultar imagen del servicio',{access:'publico',session:false});
 imagenServicio.responses['200']={description:'Imagen del servicio.',content:Object.fromEntries(['image/jpeg','image/png','image/webp'].map(type=>[type,{schema:str({format:'binary'})}]))};
 op('get','/estilistas','Consultar estilistas disponibles para reserva',{access:'publico',session:false,result:arr(ref('EstilistaPublica'))});
 const imagenEstilista=op('get','/estilistas/{id}/imagen','Consultar foto de la estilista',{access:'publico',session:false});
 imagenEstilista.responses['200']={description:'Imagen de la estilista.',content:Object.fromEntries(['image/jpeg','image/png','image/webp'].map(type=>[type,{schema:str({format:'binary'})}]))};
+op('get','/estudio','Consultar configuración pública del estudio, horarios y niveles activos del club',{access:'publico',session:false,result:ref('EstudioPublico')}).tags=['horario-estudio'];
 op('get','/horario-estudio','Consultar días y horarios de atención del estudio',{access:'publico',session:false,result:arr(ref('Horario'))});
 op('get','/disponibilidad','Consultar estilistas e intervalos libres (descuenta cierres y ausencias)',{access:'publico',session:false,result:arr(ref('Disponibilidad')),query:[['fecha',day],['ids_servicios[]',ids],['id_empleado',integer()]]});
 
@@ -199,10 +204,14 @@ op('delete','/clientes/{id}','Eliminar ficha sin cuenta ni historial',{access:'r
 op('get','/clientes/{id}/historial','Consultar servicios realizados de una ficha',{access:'recepcion',list:true,result:ref('HistorialServicio')});
 op('get','/clientes/{id}/fidelizacion','Consultar puntos y nivel de un cliente',{access:'recepcion',result:ref('Fidelizacion')});
 
-op('get','/administracion/servicios','Listar catálogo interno',{list:true,result:ref('Servicio')});
+op('get','/administracion/servicios','Listar catálogo interno',{list:true,result:ref('Servicio'),extra:{categorias:arr(ref('CategoriaServicio'))}});
 op('post','/administracion/servicios','Crear servicio',{request:ref('ServicioSolicitud'),result:ref('Servicio'),code:201});
 op('patch','/administracion/servicios/{id}','Actualizar servicio',{request:partial(schemas.ServicioSolicitud),result:ref('Servicio')});
 op('delete','/administracion/servicios/{id}','Eliminar servicio sin citas',{code:204});
+op('get','/administracion/categorias-servicio','Listar categorías de servicio con su cantidad de servicios',{result:arr(ref('CategoriaServicioAdmin'))});
+op('post','/administracion/categorias-servicio','Crear categoría de servicio',{request:ref('CategoriaServicioSolicitud'),result:ref('CategoriaServicioAdmin'),code:201});
+op('patch','/administracion/categorias-servicio/{id}','Actualizar nombre u orden de la categoría',{request:partial(schemas.CategoriaServicioSolicitud),result:ref('CategoriaServicioAdmin')});
+op('delete','/administracion/categorias-servicio/{id}','Eliminar categoría sin servicios asignados',{code:204,description:'Responde 409 si la categoría tiene servicios.'});
 for(const [method,pathUrl] of [['post','/administracion/servicios'],['patch','/administracion/servicios/{id}']]) {
  const schema=structuredClone(method==='patch'?partial(schemas.ServicioSolicitud):schemas.ServicioSolicitud);
  schema.properties.imagen=str({format:'binary',description:'JPEG, PNG o WebP; máximo 2048 KiB.'});

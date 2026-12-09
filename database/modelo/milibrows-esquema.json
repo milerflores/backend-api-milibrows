@@ -1,8 +1,233 @@
 {
     "base": "milibrows",
-    "fecha": "2026-12-02",
+    "fecha": "2026-12-09",
     "tablas": {
+        "anulaciones_cobro": {
+            "columnas": [
+                {
+                    "name": "id_cobro",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "id_usuario",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "motivo",
+                    "type_name": "text",
+                    "type": "text",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_creacion",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "anulaciones_cobro_id_usuario_foreign",
+                    "columns": [
+                        "id_usuario"
+                    ],
+                    "type": "btree",
+                    "unique": false,
+                    "primary": false
+                },
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id_cobro"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": [
+                {
+                    "name": "anulaciones_cobro_id_cobro_foreign",
+                    "columns": [
+                        "id_cobro"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "cobros",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                },
+                {
+                    "name": "anulaciones_cobro_id_usuario_foreign",
+                    "columns": [
+                        "id_usuario"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "usuarios",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                }
+            ]
+        },
         "asignaciones_insumos": {
+            "columnas": [
+                {
+                    "name": "id_movimiento",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "id_entrega",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "estado",
+                    "type_name": "enum",
+                    "type": "enum('en_uso','agotado','devuelto','perdido')",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": false,
+                    "default": "en_uso",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_cierre",
+                    "type_name": "datetime",
+                    "type": "datetime",
+                    "collation": null,
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "id_movimiento_devolucion",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "asignaciones_insumos_id_entrega_foreign",
+                    "columns": [
+                        "id_entrega"
+                    ],
+                    "type": "btree",
+                    "unique": false,
+                    "primary": false
+                },
+                {
+                    "name": "asignaciones_insumos_id_movimiento_devolucion_unique",
+                    "columns": [
+                        "id_movimiento_devolucion"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": false
+                },
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id_movimiento"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": [
+                {
+                    "name": "asignaciones_insumos_devolucion_foreign",
+                    "columns": [
+                        "id_movimiento_devolucion"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "movimientos_inventario",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                },
+                {
+                    "name": "asignaciones_insumos_id_entrega_foreign",
+                    "columns": [
+                        "id_entrega"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "entregas_insumos",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                },
+                {
+                    "name": "asignaciones_insumos_movimiento_foreign",
+                    "columns": [
+                        "id_movimiento"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "movimientos_inventario",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                }
+            ]
+        },
+        "ausencias_empleados": {
             "columnas": [
                 {
                     "name": "id",
@@ -27,29 +252,7 @@
                     "generation": null
                 },
                 {
-                    "name": "id_insumo",
-                    "type_name": "bigint",
-                    "type": "bigint unsigned",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "cantidad_entregada",
-                    "type_name": "int",
-                    "type": "int unsigned",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "fecha_entrega",
+                    "name": "fecha_inicio",
                     "type_name": "datetime",
                     "type": "datetime",
                     "collation": null,
@@ -60,23 +263,34 @@
                     "generation": null
                 },
                 {
-                    "name": "fecha_agotamiento",
+                    "name": "fecha_fin",
                     "type_name": "datetime",
                     "type": "datetime",
                     "collation": null,
-                    "nullable": true,
+                    "nullable": false,
                     "default": null,
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
                 },
                 {
-                    "name": "estado",
+                    "name": "motivo",
                     "type_name": "varchar",
                     "type": "varchar(255)",
                     "collation": "utf8mb4_unicode_ci",
                     "nullable": false,
-                    "default": "en_uso",
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_creacion",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -84,18 +298,11 @@
             ],
             "indices": [
                 {
-                    "name": "asignaciones_insumos_id_empleado_foreign",
+                    "name": "ausencias_empleados_rango_index",
                     "columns": [
-                        "id_empleado"
-                    ],
-                    "type": "btree",
-                    "unique": false,
-                    "primary": false
-                },
-                {
-                    "name": "asignaciones_insumos_id_insumo_foreign",
-                    "columns": [
-                        "id_insumo"
+                        "id_empleado",
+                        "fecha_inicio",
+                        "fecha_fin"
                     ],
                     "type": "btree",
                     "unique": false,
@@ -113,7 +320,7 @@
             ],
             "claves_foraneas": [
                 {
-                    "name": "asignaciones_insumos_id_empleado_foreign",
+                    "name": "ausencias_empleados_id_empleado_foreign",
                     "columns": [
                         "id_empleado"
                     ],
@@ -124,19 +331,91 @@
                     ],
                     "on_update": "no action",
                     "on_delete": "no action"
+                }
+            ]
+        },
+        "autenticacion_dos_factores": {
+            "columnas": [
+                {
+                    "name": "id_usuario",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
                 },
                 {
-                    "name": "asignaciones_insumos_id_insumo_foreign",
+                    "name": "secreto",
+                    "type_name": "text",
+                    "type": "text",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_confirmacion",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_generacion_codigos",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_creacion",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "primary",
                     "columns": [
-                        "id_insumo"
+                        "id_usuario"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": [
+                {
+                    "name": "autenticacion_dos_factores_id_usuario_foreign",
+                    "columns": [
+                        "id_usuario"
                     ],
                     "foreign_schema": "milibrows",
-                    "foreign_table": "insumos",
+                    "foreign_table": "usuarios",
                     "foreign_columns": [
                         "id"
                     ],
                     "on_update": "no action",
-                    "on_delete": "no action"
+                    "on_delete": "cascade"
                 }
             ]
         },
@@ -256,6 +535,75 @@
             ],
             "claves_foraneas": []
         },
+        "canales_notificacion": {
+            "columnas": [
+                {
+                    "name": "id",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": true,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "codigo",
+                    "type_name": "varchar",
+                    "type": "varchar(50)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "nombre",
+                    "type_name": "varchar",
+                    "type": "varchar(100)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "activo",
+                    "type_name": "tinyint",
+                    "type": "tinyint(1)",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "1",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "canales_notificacion_codigo_unique",
+                    "columns": [
+                        "codigo"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": false
+                },
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": []
+        },
         "categorias_inventario": {
             "columnas": [
                 {
@@ -282,6 +630,164 @@
                 }
             ],
             "indices": [
+                {
+                    "name": "categorias_inventario_nombre_unique",
+                    "columns": [
+                        "nombre"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": false
+                },
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": []
+        },
+        "categorias_servicio": {
+            "columnas": [
+                {
+                    "name": "id",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": true,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "nombre",
+                    "type_name": "varchar",
+                    "type": "varchar(100)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "orden",
+                    "type_name": "smallint",
+                    "type": "smallint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "0",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "categorias_servicio_nombre_unique",
+                    "columns": [
+                        "nombre"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": false
+                },
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": []
+        },
+        "cierres_estudio": {
+            "columnas": [
+                {
+                    "name": "id",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": true,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha",
+                    "type_name": "date",
+                    "type": "date",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "hora_inicio",
+                    "type_name": "time",
+                    "type": "time",
+                    "collation": null,
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "hora_fin",
+                    "type_name": "time",
+                    "type": "time",
+                    "collation": null,
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "motivo",
+                    "type_name": "varchar",
+                    "type": "varchar(255)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_creacion",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "cierres_estudio_fecha_index",
+                    "columns": [
+                        "fecha"
+                    ],
+                    "type": "btree",
+                    "unique": false,
+                    "primary": false
+                },
                 {
                     "name": "primary",
                     "columns": [
@@ -330,9 +836,9 @@
                     "generation": null
                 },
                 {
-                    "name": "fecha_finalizacion",
-                    "type_name": "datetime",
-                    "type": "datetime",
+                    "name": "id_nivel",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
                     "collation": null,
                     "nullable": true,
                     "default": null,
@@ -341,9 +847,20 @@
                     "generation": null
                 },
                 {
+                    "name": "fecha",
+                    "type_name": "date",
+                    "type": "date",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
                     "name": "origen",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
+                    "type_name": "enum",
+                    "type": "enum('web','recepcion','whatsapp','otro')",
                     "collation": "utf8mb4_unicode_ci",
                     "nullable": false,
                     "default": null,
@@ -358,28 +875,6 @@
                     "collation": null,
                     "nullable": false,
                     "default": "1",
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "motivo_cancelacion",
-                    "type_name": "text",
-                    "type": "text",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "fecha",
-                    "type_name": "date",
-                    "type": "date",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -400,8 +895,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -411,8 +906,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -433,6 +928,15 @@
                     "name": "citas_id_cliente_foreign",
                     "columns": [
                         "id_cliente"
+                    ],
+                    "type": "btree",
+                    "unique": false,
+                    "primary": false
+                },
+                {
+                    "name": "citas_id_nivel_foreign",
+                    "columns": [
+                        "id_nivel"
                     ],
                     "type": "btree",
                     "unique": false,
@@ -465,6 +969,19 @@
                     ],
                     "foreign_schema": "milibrows",
                     "foreign_table": "clientes",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                },
+                {
+                    "name": "citas_id_nivel_foreign",
+                    "columns": [
+                        "id_nivel"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "niveles_fidelizacion",
                     "foreign_columns": [
                         "id"
                     ],
@@ -511,45 +1028,12 @@
                     "generation": null
                 },
                 {
-                    "name": "preferencias",
-                    "type_name": "text",
-                    "type": "text",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "activo",
-                    "type_name": "tinyint",
-                    "type": "tinyint(1)",
-                    "collation": null,
-                    "nullable": false,
-                    "default": "1",
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "fecha_creacion",
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "fecha_actualizacion",
-                    "type_name": "timestamp",
-                    "type": "timestamp",
-                    "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -649,17 +1133,6 @@
                     "generation": null
                 },
                 {
-                    "name": "fecha_cobro",
-                    "type_name": "datetime",
-                    "type": "datetime",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "referencia_pago",
                     "type_name": "varchar",
                     "type": "varchar(255)",
@@ -671,12 +1144,12 @@
                     "generation": null
                 },
                 {
-                    "name": "estado",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
+                    "name": "fecha_cobro",
+                    "type_name": "datetime",
+                    "type": "datetime",
+                    "collation": null,
                     "nullable": false,
-                    "default": "registrado",
+                    "default": null,
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -762,56 +1235,7 @@
                 }
             ]
         },
-        "codigos_restablecimiento": {
-            "columnas": [
-                {
-                    "name": "correo",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "codigo",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "fecha_creacion",
-                    "type_name": "timestamp",
-                    "type": "timestamp",
-                    "collation": null,
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                }
-            ],
-            "indices": [
-                {
-                    "name": "primary",
-                    "columns": [
-                        "correo"
-                    ],
-                    "type": "btree",
-                    "unique": true,
-                    "primary": true
-                }
-            ],
-            "claves_foraneas": []
-        },
-        "configuracion_estudio": {
+        "codigos_respaldo": {
             "columnas": [
                 {
                     "name": "id",
@@ -825,7 +1249,18 @@
                     "generation": null
                 },
                 {
-                    "name": "nombre_estudio",
+                    "name": "id_usuario",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "codigo_hash",
                     "type_name": "varchar",
                     "type": "varchar(255)",
                     "collation": "utf8mb4_unicode_ci",
@@ -836,11 +1271,136 @@
                     "generation": null
                 },
                 {
-                    "name": "canal_notificacion",
+                    "name": "fecha_uso",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "codigos_respaldo_usuario_uso_index",
+                    "columns": [
+                        "id_usuario",
+                        "fecha_uso"
+                    ],
+                    "type": "btree",
+                    "unique": false,
+                    "primary": false
+                },
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": [
+                {
+                    "name": "codigos_respaldo_id_usuario_foreign",
+                    "columns": [
+                        "id_usuario"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "autenticacion_dos_factores",
+                    "foreign_columns": [
+                        "id_usuario"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "cascade"
+                }
+            ]
+        },
+        "codigos_restablecimiento": {
+            "columnas": [
+                {
+                    "name": "id_usuario",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "codigo_hash",
                     "type_name": "varchar",
                     "type": "varchar(255)",
                     "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "intentos",
+                    "type_name": "tinyint",
+                    "type": "tinyint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "0",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_creacion",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id_usuario"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": [
+                {
+                    "name": "codigos_restablecimiento_id_usuario_foreign",
+                    "columns": [
+                        "id_usuario"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "usuarios",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "cascade"
+                }
+            ]
+        },
+        "configuracion_estudio": {
+            "columnas": [
+                {
+                    "name": "id",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
                     "default": null,
                     "auto_increment": false,
                     "comment": null,
@@ -882,7 +1442,7 @@
             ],
             "claves_foraneas": []
         },
-        "descuentos_manuales_cita": {
+        "descuentos_manuales_servicio": {
             "columnas": [
                 {
                     "name": "id_servicio_cita",
@@ -945,7 +1505,7 @@
                     "type": "timestamp",
                     "collation": null,
                     "nullable": false,
-                    "default": null,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -953,7 +1513,7 @@
             ],
             "indices": [
                 {
-                    "name": "descuentos_manuales_motivo_foreign",
+                    "name": "descuentos_manuales_servicio_id_motivo_descuento_foreign",
                     "columns": [
                         "id_motivo_descuento"
                     ],
@@ -962,7 +1522,7 @@
                     "primary": false
                 },
                 {
-                    "name": "descuentos_manuales_usuario_foreign",
+                    "name": "descuentos_manuales_servicio_id_usuario_foreign",
                     "columns": [
                         "id_usuario"
                     ],
@@ -982,19 +1542,6 @@
             ],
             "claves_foraneas": [
                 {
-                    "name": "descuentos_manuales_motivo_foreign",
-                    "columns": [
-                        "id_motivo_descuento"
-                    ],
-                    "foreign_schema": "milibrows",
-                    "foreign_table": "motivos_descuento",
-                    "foreign_columns": [
-                        "id"
-                    ],
-                    "on_update": "no action",
-                    "on_delete": "no action"
-                },
-                {
                     "name": "descuentos_manuales_servicio_foreign",
                     "columns": [
                         "id_servicio_cita"
@@ -1008,7 +1555,20 @@
                     "on_delete": "no action"
                 },
                 {
-                    "name": "descuentos_manuales_usuario_foreign",
+                    "name": "descuentos_manuales_servicio_id_motivo_descuento_foreign",
+                    "columns": [
+                        "id_motivo_descuento"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "motivos_descuento",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                },
+                {
+                    "name": "descuentos_manuales_servicio_id_usuario_foreign",
                     "columns": [
                         "id_usuario"
                     ],
@@ -1047,23 +1607,23 @@
                     "generation": null
                 },
                 {
-                    "name": "cargo",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "admite_reservas",
                     "type_name": "tinyint",
                     "type": "tinyint(1)",
                     "collation": null,
                     "nullable": false,
                     "default": "0",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "imagen_ruta",
+                    "type_name": "varchar",
+                    "type": "varchar(255)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": true,
+                    "default": null,
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -1084,8 +1644,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -1095,19 +1655,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "imagen_ruta",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -1138,6 +1687,122 @@
                     "name": "empleados_id_usuario_foreign",
                     "columns": [
                         "id_usuario"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "usuarios",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                }
+            ]
+        },
+        "entregas_insumos": {
+            "columnas": [
+                {
+                    "name": "id",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": true,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "id_empleado",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "id_usuario_creador",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "observacion",
+                    "type_name": "varchar",
+                    "type": "varchar(255)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_creacion",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "entregas_insumos_id_empleado_foreign",
+                    "columns": [
+                        "id_empleado"
+                    ],
+                    "type": "btree",
+                    "unique": false,
+                    "primary": false
+                },
+                {
+                    "name": "entregas_insumos_id_usuario_creador_foreign",
+                    "columns": [
+                        "id_usuario_creador"
+                    ],
+                    "type": "btree",
+                    "unique": false,
+                    "primary": false
+                },
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": [
+                {
+                    "name": "entregas_insumos_id_empleado_foreign",
+                    "columns": [
+                        "id_empleado"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "empleados",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                },
+                {
+                    "name": "entregas_insumos_id_usuario_creador_foreign",
+                    "columns": [
+                        "id_usuario_creador"
                     ],
                     "foreign_schema": "milibrows",
                     "foreign_table": "usuarios",
@@ -1291,7 +1956,7 @@
                     "type_name": "bigint",
                     "type": "bigint unsigned",
                     "collation": null,
-                    "nullable": false,
+                    "nullable": true,
                     "default": null,
                     "auto_increment": false,
                     "comment": null,
@@ -1310,8 +1975,8 @@
                 },
                 {
                     "name": "tipo_cambio",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
+                    "type_name": "enum",
+                    "type": "enum('creacion','reprogramacion','cancelacion','cambio_servicio','completada','no_asistio')",
                     "collation": "utf8mb4_unicode_ci",
                     "nullable": false,
                     "default": null,
@@ -1347,7 +2012,7 @@
                     "type": "timestamp",
                     "collation": null,
                     "nullable": false,
-                    "default": null,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -1355,7 +2020,7 @@
             ],
             "indices": [
                 {
-                    "name": "eventos_cita_id_cita_revision_unique",
+                    "name": "historial_cita_id_cita_revision_unique",
                     "columns": [
                         "id_cita",
                         "numero_revision"
@@ -1365,23 +2030,12 @@
                     "primary": false
                 },
                 {
-                    "name": "eventos_cita_id_usuario_responsable_foreign",
+                    "name": "historial_cita_id_usuario_responsable_foreign",
                     "columns": [
                         "id_usuario_responsable"
                     ],
                     "type": "btree",
                     "unique": false,
-                    "primary": false
-                },
-                {
-                    "name": "historial_identidad_revision_unica",
-                    "columns": [
-                        "id",
-                        "id_cita",
-                        "numero_revision"
-                    ],
-                    "type": "btree",
-                    "unique": true,
                     "primary": false
                 },
                 {
@@ -1396,7 +2050,7 @@
             ],
             "claves_foraneas": [
                 {
-                    "name": "eventos_cita_id_cita_foreign",
+                    "name": "historial_cita_id_cita_foreign",
                     "columns": [
                         "id_cita"
                     ],
@@ -1409,7 +2063,7 @@
                     "on_delete": "no action"
                 },
                 {
-                    "name": "eventos_cita_id_usuario_responsable_foreign",
+                    "name": "historial_cita_id_usuario_responsable_foreign",
                     "columns": [
                         "id_usuario_responsable"
                     ],
@@ -1423,7 +2077,7 @@
                 }
             ]
         },
-        "horarios_estudio": {
+        "horarios_empleados": {
             "columnas": [
                 {
                     "name": "id",
@@ -1437,7 +2091,7 @@
                     "generation": null
                 },
                 {
-                    "name": "id_estudio",
+                    "name": "id_empleado",
                     "type_name": "bigint",
                     "type": "bigint unsigned",
                     "collation": null,
@@ -1483,12 +2137,14 @@
             ],
             "indices": [
                 {
-                    "name": "horarios_estudio_id_estudio_foreign",
+                    "name": "horarios_empleados_empleado_dia_inicio_unique",
                     "columns": [
-                        "id_estudio"
+                        "id_empleado",
+                        "dia_semana",
+                        "hora_inicio"
                     ],
                     "type": "btree",
-                    "unique": false,
+                    "unique": true,
                     "primary": false
                 },
                 {
@@ -1503,12 +2159,12 @@
             ],
             "claves_foraneas": [
                 {
-                    "name": "horarios_estudio_id_estudio_foreign",
+                    "name": "horarios_empleados_id_empleado_foreign",
                     "columns": [
-                        "id_estudio"
+                        "id_empleado"
                     ],
                     "foreign_schema": "milibrows",
-                    "foreign_table": "configuracion_estudio",
+                    "foreign_table": "empleados",
                     "foreign_columns": [
                         "id"
                     ],
@@ -1516,6 +2172,76 @@
                     "on_delete": "no action"
                 }
             ]
+        },
+        "horarios_estudio": {
+            "columnas": [
+                {
+                    "name": "id",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": true,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "dia_semana",
+                    "type_name": "tinyint",
+                    "type": "tinyint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "hora_inicio",
+                    "type_name": "time",
+                    "type": "time",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "hora_fin",
+                    "type_name": "time",
+                    "type": "time",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "horarios_estudio_dia_inicio_unique",
+                    "columns": [
+                        "dia_semana",
+                        "hora_inicio"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": false
+                },
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                }
+            ],
+            "claves_foraneas": []
         },
         "insumos": {
             "columnas": [
@@ -1590,8 +2316,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -1601,8 +2327,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -1616,6 +2342,15 @@
                     ],
                     "type": "btree",
                     "unique": false,
+                    "primary": false
+                },
+                {
+                    "name": "insumos_nombre_unique",
+                    "columns": [
+                        "nombre"
+                    ],
+                    "type": "btree",
+                    "unique": true,
                     "primary": false
                 },
                 {
@@ -1872,100 +2607,6 @@
             ],
             "claves_foraneas": []
         },
-        "jornadas_empleados": {
-            "columnas": [
-                {
-                    "name": "id",
-                    "type_name": "bigint",
-                    "type": "bigint unsigned",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": true,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "id_empleado",
-                    "type_name": "bigint",
-                    "type": "bigint unsigned",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "dia_semana",
-                    "type_name": "tinyint",
-                    "type": "tinyint unsigned",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "hora_inicio",
-                    "type_name": "time",
-                    "type": "time",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "hora_fin",
-                    "type_name": "time",
-                    "type": "time",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                }
-            ],
-            "indices": [
-                {
-                    "name": "jornadas_empleados_id_empleado_foreign",
-                    "columns": [
-                        "id_empleado"
-                    ],
-                    "type": "btree",
-                    "unique": false,
-                    "primary": false
-                },
-                {
-                    "name": "primary",
-                    "columns": [
-                        "id"
-                    ],
-                    "type": "btree",
-                    "unique": true,
-                    "primary": true
-                }
-            ],
-            "claves_foraneas": [
-                {
-                    "name": "jornadas_empleados_id_empleado_foreign",
-                    "columns": [
-                        "id_empleado"
-                    ],
-                    "foreign_schema": "milibrows",
-                    "foreign_table": "empleados",
-                    "foreign_columns": [
-                        "id"
-                    ],
-                    "on_update": "no action",
-                    "on_delete": "no action"
-                }
-            ]
-        },
         "metodos_pago": {
             "columnas": [
                 {
@@ -2122,6 +2763,15 @@
             ],
             "indices": [
                 {
+                    "name": "motivos_descuento_nombre_unique",
+                    "columns": [
+                        "nombre"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": false
+                },
+                {
                     "name": "primary",
                     "columns": [
                         "id"
@@ -2169,17 +2819,6 @@
                     "generation": null
                 },
                 {
-                    "name": "id_asignacion",
-                    "type_name": "bigint",
-                    "type": "bigint unsigned",
-                    "collation": null,
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "tipo_movimiento",
                     "type_name": "enum",
                     "type": "enum('entrada','salida','devolucion','ajuste')",
@@ -2192,17 +2831,6 @@
                 },
                 {
                     "name": "variacion_cantidad",
-                    "type_name": "int",
-                    "type": "int",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "existencias_antes",
                     "type_name": "int",
                     "type": "int",
                     "collation": null,
@@ -2240,22 +2868,13 @@
                     "type": "timestamp",
                     "collation": null,
                     "nullable": false,
-                    "default": null,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
                 }
             ],
             "indices": [
-                {
-                    "name": "movimientos_inventario_id_asignacion_unique",
-                    "columns": [
-                        "id_asignacion"
-                    ],
-                    "type": "btree",
-                    "unique": true,
-                    "primary": false
-                },
                 {
                     "name": "movimientos_inventario_id_insumo_foreign",
                     "columns": [
@@ -2285,19 +2904,6 @@
                 }
             ],
             "claves_foraneas": [
-                {
-                    "name": "movimientos_inventario_id_asignacion_foreign",
-                    "columns": [
-                        "id_asignacion"
-                    ],
-                    "foreign_schema": "milibrows",
-                    "foreign_table": "asignaciones_insumos",
-                    "foreign_columns": [
-                        "id"
-                    ],
-                    "on_update": "no action",
-                    "on_delete": "no action"
-                },
                 {
                     "name": "movimientos_inventario_id_insumo_foreign",
                     "columns": [
@@ -2374,8 +2980,8 @@
                 },
                 {
                     "name": "tipo",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
+                    "type_name": "enum",
+                    "type": "enum('ganado','reversion','ajuste')",
                     "collation": "utf8mb4_unicode_ci",
                     "nullable": false,
                     "default": null,
@@ -2411,7 +3017,7 @@
                     "type": "timestamp",
                     "collation": null,
                     "nullable": false,
-                    "default": null,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -2512,32 +3118,10 @@
                     "generation": null
                 },
                 {
-                    "name": "codigo",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "nombre",
                     "type_name": "varchar",
-                    "type": "varchar(255)",
+                    "type": "varchar(100)",
                     "collation": "utf8mb4_unicode_ci",
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "orden",
-                    "type_name": "tinyint",
-                    "type": "tinyint unsigned",
-                    "collation": null,
                     "nullable": false,
                     "default": null,
                     "auto_increment": false,
@@ -2580,18 +3164,18 @@
             ],
             "indices": [
                 {
-                    "name": "niveles_fidelizacion_codigo_unique",
+                    "name": "niveles_fidelizacion_nombre_unique",
                     "columns": [
-                        "codigo"
+                        "nombre"
                     ],
                     "type": "btree",
                     "unique": true,
                     "primary": false
                 },
                 {
-                    "name": "niveles_fidelizacion_orden_unique",
+                    "name": "niveles_fidelizacion_puntos_minimos_unique",
                     "columns": [
-                        "orden"
+                        "puntos_minimos"
                     ],
                     "type": "btree",
                     "unique": true,
@@ -2609,10 +3193,10 @@
             ],
             "claves_foraneas": []
         },
-        "notas_cita": {
+        "notas_servicio": {
             "columnas": [
                 {
-                    "name": "id_cita",
+                    "name": "id_servicio_cita",
                     "type_name": "bigint",
                     "type": "bigint unsigned",
                     "collation": null,
@@ -2643,13 +3227,35 @@
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
+                },
+                {
+                    "name": "fecha_creacion",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "fecha_actualizacion",
+                    "type_name": "timestamp",
+                    "type": "timestamp",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
                 }
             ],
             "indices": [
                 {
                     "name": "primary",
                     "columns": [
-                        "id_cita"
+                        "id_servicio_cita"
                     ],
                     "type": "btree",
                     "unique": true,
@@ -2658,12 +3264,12 @@
             ],
             "claves_foraneas": [
                 {
-                    "name": "notas_cita_id_cita_foreign",
+                    "name": "notas_servicio_id_servicio_cita_foreign",
                     "columns": [
-                        "id_cita"
+                        "id_servicio_cita"
                     ],
                     "foreign_schema": "milibrows",
-                    "foreign_table": "citas",
+                    "foreign_table": "servicios_cita",
                     "foreign_columns": [
                         "id"
                     ],
@@ -2697,17 +3303,6 @@
                     "generation": null
                 },
                 {
-                    "name": "id_historial_cita",
-                    "type_name": "bigint",
-                    "type": "bigint unsigned",
-                    "collation": null,
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "revision_cita",
                     "type_name": "int",
                     "type": "int unsigned",
@@ -2719,10 +3314,10 @@
                     "generation": null
                 },
                 {
-                    "name": "clave_deduplicacion",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
+                    "name": "id_canal",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
                     "nullable": false,
                     "default": null,
                     "auto_increment": false,
@@ -2731,21 +3326,10 @@
                 },
                 {
                     "name": "tipo",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
+                    "type_name": "enum",
+                    "type": "enum('recordatorio','confirmacion','reprogramacion','cancelacion')",
                     "collation": "utf8mb4_unicode_ci",
                     "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "canal",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
                     "default": null,
                     "auto_increment": false,
                     "comment": null,
@@ -2775,8 +3359,8 @@
                 },
                 {
                     "name": "estado",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
+                    "type_name": "enum",
+                    "type": "enum('pendiente','enviada','fallida','descartada')",
                     "collation": "utf8mb4_unicode_ci",
                     "nullable": false,
                     "default": "pendiente",
@@ -2787,9 +3371,12 @@
             ],
             "indices": [
                 {
-                    "name": "notificaciones_clave_deduplicacion_unique",
+                    "name": "notificaciones_deduplicacion_unique",
                     "columns": [
-                        "clave_deduplicacion"
+                        "id_cita",
+                        "revision_cita",
+                        "tipo",
+                        "id_canal"
                     ],
                     "type": "btree",
                     "unique": true,
@@ -2806,29 +3393,9 @@
                     "primary": false
                 },
                 {
-                    "name": "notificaciones_historial_cita_foreign",
+                    "name": "notificaciones_id_canal_foreign",
                     "columns": [
-                        "id_historial_cita",
-                        "id_cita",
-                        "revision_cita"
-                    ],
-                    "type": "btree",
-                    "unique": false,
-                    "primary": false
-                },
-                {
-                    "name": "notificaciones_id_cita_foreign",
-                    "columns": [
-                        "id_cita"
-                    ],
-                    "type": "btree",
-                    "unique": false,
-                    "primary": false
-                },
-                {
-                    "name": "notificaciones_id_evento_cita_foreign",
-                    "columns": [
-                        "id_historial_cita"
+                        "id_canal"
                     ],
                     "type": "btree",
                     "unique": false,
@@ -2848,14 +3415,12 @@
                 {
                     "name": "notificaciones_historial_cita_foreign",
                     "columns": [
-                        "id_historial_cita",
                         "id_cita",
                         "revision_cita"
                     ],
                     "foreign_schema": "milibrows",
                     "foreign_table": "historial_cita",
                     "foreign_columns": [
-                        "id",
                         "id_cita",
                         "numero_revision"
                     ],
@@ -2863,12 +3428,12 @@
                     "on_delete": "no action"
                 },
                 {
-                    "name": "notificaciones_id_cita_foreign",
+                    "name": "notificaciones_id_canal_foreign",
                     "columns": [
-                        "id_cita"
+                        "id_canal"
                     ],
                     "foreign_schema": "milibrows",
-                    "foreign_table": "citas",
+                    "foreign_table": "canales_notificacion",
                     "foreign_columns": [
                         "id"
                     ],
@@ -3045,33 +3610,22 @@
                     "generation": null
                 },
                 {
-                    "name": "dni",
-                    "type_name": "varchar",
-                    "type": "varchar(8)",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
+                    "name": "id_tipo_documento",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
                     "default": null,
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
                 },
                 {
-                    "name": "telefono",
+                    "name": "numero_documento",
                     "type_name": "varchar",
-                    "type": "varchar(30)",
+                    "type": "varchar(20)",
                     "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "correo_contacto",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
+                    "nullable": false,
                     "default": null,
                     "auto_increment": false,
                     "comment": null,
@@ -3111,12 +3665,34 @@
                     "generation": null
                 },
                 {
+                    "name": "telefono",
+                    "type_name": "varchar",
+                    "type": "varchar(30)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "correo_contacto",
+                    "type_name": "varchar",
+                    "type": "varchar(255)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
                     "name": "fecha_creacion",
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -3126,8 +3702,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -3135,9 +3711,10 @@
             ],
             "indices": [
                 {
-                    "name": "personas_dni_unique",
+                    "name": "personas_documento_unique",
                     "columns": [
-                        "dni"
+                        "id_tipo_documento",
+                        "numero_documento"
                     ],
                     "type": "btree",
                     "unique": true,
@@ -3153,7 +3730,21 @@
                     "primary": true
                 }
             ],
-            "claves_foraneas": []
+            "claves_foraneas": [
+                {
+                    "name": "personas_id_tipo_documento_foreign",
+                    "columns": [
+                        "id_tipo_documento"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "tipos_documento",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                }
+            ]
         },
         "roles": {
             "columnas": [
@@ -3302,6 +3893,17 @@
                     "generation": null
                 },
                 {
+                    "name": "id_categoria",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": true,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
                     "name": "nombre",
                     "type_name": "varchar",
                     "type": "varchar(255)",
@@ -3357,17 +3959,6 @@
                     "generation": null
                 },
                 {
-                    "name": "visible_al_publico",
-                    "type_name": "tinyint",
-                    "type": "tinyint(1)",
-                    "collation": null,
-                    "nullable": false,
-                    "default": "1",
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "activo",
                     "type_name": "tinyint",
                     "type": "tinyint(1)",
@@ -3383,8 +3974,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -3394,8 +3985,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -3410,9 +4001,41 @@
                     "type": "btree",
                     "unique": true,
                     "primary": true
+                },
+                {
+                    "name": "servicios_id_categoria_foreign",
+                    "columns": [
+                        "id_categoria"
+                    ],
+                    "type": "btree",
+                    "unique": false,
+                    "primary": false
+                },
+                {
+                    "name": "servicios_nombre_unique",
+                    "columns": [
+                        "nombre"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": false
                 }
             ],
-            "claves_foraneas": []
+            "claves_foraneas": [
+                {
+                    "name": "servicios_id_categoria_foreign",
+                    "columns": [
+                        "id_categoria"
+                    ],
+                    "foreign_schema": "milibrows",
+                    "foreign_table": "categorias_servicio",
+                    "foreign_columns": [
+                        "id"
+                    ],
+                    "on_update": "no action",
+                    "on_delete": "no action"
+                }
+            ]
         },
         "servicios_cita": {
             "columnas": [
@@ -3450,17 +4073,6 @@
                     "generation": null
                 },
                 {
-                    "name": "id_nivel",
-                    "type_name": "bigint",
-                    "type": "bigint unsigned",
-                    "collation": null,
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "id_empleado",
                     "type_name": "bigint",
                     "type": "bigint unsigned",
@@ -3472,10 +4084,21 @@
                     "generation": null
                 },
                 {
-                    "name": "nombre_servicio_acordado",
-                    "type_name": "varchar",
-                    "type": "varchar(255)",
-                    "collation": "utf8mb4_unicode_ci",
+                    "name": "hora_inicio",
+                    "type_name": "time",
+                    "type": "time",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "duracion_minutos",
+                    "type_name": "smallint",
+                    "type": "smallint unsigned",
+                    "collation": null,
                     "nullable": false,
                     "default": null,
                     "auto_increment": false,
@@ -3505,50 +4128,6 @@
                     "generation": null
                 },
                 {
-                    "name": "precio_acordado",
-                    "type_name": "decimal",
-                    "type": "decimal(12,2)",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "duracion_minutos",
-                    "type_name": "smallint",
-                    "type": "smallint unsigned",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "motivo_estado_servicio",
-                    "type_name": "text",
-                    "type": "text",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "hora_inicio",
-                    "type_name": "time",
-                    "type": "time",
-                    "collation": null,
-                    "nullable": false,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "fecha_inicio_real",
                     "type_name": "datetime",
                     "type": "datetime",
@@ -3560,7 +4139,7 @@
                     "generation": null
                 },
                 {
-                    "name": "fecha_finalizacion",
+                    "name": "fecha_fin_real",
                     "type_name": "datetime",
                     "type": "datetime",
                     "collation": null,
@@ -3577,6 +4156,17 @@
                     "collation": "utf8mb4_unicode_ci",
                     "nullable": false,
                     "default": "pendiente",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "motivo_estado_servicio",
+                    "type_name": "text",
+                    "type": "text",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": true,
+                    "default": null,
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -3614,15 +4204,6 @@
                     "primary": false
                 },
                 {
-                    "name": "servicios_cita_id_nivel_foreign",
-                    "columns": [
-                        "id_nivel"
-                    ],
-                    "type": "btree",
-                    "unique": false,
-                    "primary": false
-                },
-                {
                     "name": "servicios_cita_id_servicio_foreign",
                     "columns": [
                         "id_servicio"
@@ -3633,19 +4214,6 @@
                 }
             ],
             "claves_foraneas": [
-                {
-                    "name": "servicios_cita_empleado_foreign",
-                    "columns": [
-                        "id_empleado"
-                    ],
-                    "foreign_schema": "milibrows",
-                    "foreign_table": "empleados",
-                    "foreign_columns": [
-                        "id"
-                    ],
-                    "on_update": "no action",
-                    "on_delete": "no action"
-                },
                 {
                     "name": "servicios_cita_id_cita_foreign",
                     "columns": [
@@ -3660,12 +4228,12 @@
                     "on_delete": "no action"
                 },
                 {
-                    "name": "servicios_cita_id_nivel_foreign",
+                    "name": "servicios_cita_id_empleado_foreign",
                     "columns": [
-                        "id_nivel"
+                        "id_empleado"
                     ],
                     "foreign_schema": "milibrows",
-                    "foreign_table": "niveles_fidelizacion",
+                    "foreign_table": "empleados",
                     "foreign_columns": [
                         "id"
                     ],
@@ -3707,17 +4275,6 @@
                     "collation": null,
                     "nullable": false,
                     "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "activo",
-                    "type_name": "tinyint",
-                    "type": "tinyint(1)",
-                    "collation": null,
-                    "nullable": false,
-                    "default": "1",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -3873,6 +4430,75 @@
             ],
             "claves_foraneas": []
         },
+        "tipos_documento": {
+            "columnas": [
+                {
+                    "name": "id",
+                    "type_name": "bigint",
+                    "type": "bigint unsigned",
+                    "collation": null,
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": true,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "codigo",
+                    "type_name": "varchar",
+                    "type": "varchar(20)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "nombre",
+                    "type_name": "varchar",
+                    "type": "varchar(100)",
+                    "collation": "utf8mb4_unicode_ci",
+                    "nullable": false,
+                    "default": null,
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                },
+                {
+                    "name": "activo",
+                    "type_name": "tinyint",
+                    "type": "tinyint(1)",
+                    "collation": null,
+                    "nullable": false,
+                    "default": "1",
+                    "auto_increment": false,
+                    "comment": null,
+                    "generation": null
+                }
+            ],
+            "indices": [
+                {
+                    "name": "primary",
+                    "columns": [
+                        "id"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": true
+                },
+                {
+                    "name": "tipos_documento_codigo_unique",
+                    "columns": [
+                        "codigo"
+                    ],
+                    "type": "btree",
+                    "unique": true,
+                    "primary": false
+                }
+            ],
+            "claves_foraneas": []
+        },
         "usuarios": {
             "columnas": [
                 {
@@ -3931,50 +4557,6 @@
                     "generation": null
                 },
                 {
-                    "name": "version_sesion",
-                    "type_name": "int",
-                    "type": "int unsigned",
-                    "collation": null,
-                    "nullable": false,
-                    "default": "1",
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "secreto_segundo_factor",
-                    "type_name": "text",
-                    "type": "text",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "codigos_respaldo_mfa",
-                    "type_name": "text",
-                    "type": "text",
-                    "collation": "utf8mb4_unicode_ci",
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
-                    "name": "fecha_confirmacion_mfa",
-                    "type_name": "timestamp",
-                    "type": "timestamp",
-                    "collation": null,
-                    "nullable": true,
-                    "default": null,
-                    "auto_increment": false,
-                    "comment": null,
-                    "generation": null
-                },
-                {
                     "name": "activo",
                     "type_name": "tinyint",
                     "type": "tinyint(1)",
@@ -3990,8 +4572,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -4001,8 +4583,8 @@
                     "type_name": "timestamp",
                     "type": "timestamp",
                     "collation": null,
-                    "nullable": true,
-                    "default": null,
+                    "nullable": false,
+                    "default": "CURRENT_TIMESTAMP",
                     "auto_increment": false,
                     "comment": null,
                     "generation": null
@@ -4019,7 +4601,7 @@
                     "primary": true
                 },
                 {
-                    "name": "users_email_unique",
+                    "name": "usuarios_correo_unique",
                     "columns": [
                         "correo"
                     ],
@@ -4028,7 +4610,7 @@
                     "primary": false
                 },
                 {
-                    "name": "users_id_persona_unique",
+                    "name": "usuarios_id_persona_unique",
                     "columns": [
                         "id_persona"
                     ],
@@ -4056,7 +4638,67 @@
     },
     "relaciones": [
         {
+            "tabla": "anulaciones_cobro",
+            "columnas": [
+                "id_cobro"
+            ],
+            "tabla_referida": "cobros",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": true,
+            "nombre": "anulaciones_cobro_id_cobro_foreign"
+        },
+        {
+            "tabla": "anulaciones_cobro",
+            "columnas": [
+                "id_usuario"
+            ],
+            "tabla_referida": "usuarios",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": false,
+            "nombre": "anulaciones_cobro_id_usuario_foreign"
+        },
+        {
             "tabla": "asignaciones_insumos",
+            "columnas": [
+                "id_movimiento_devolucion"
+            ],
+            "tabla_referida": "movimientos_inventario",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": true,
+            "nombre": "asignaciones_insumos_devolucion_foreign"
+        },
+        {
+            "tabla": "asignaciones_insumos",
+            "columnas": [
+                "id_entrega"
+            ],
+            "tabla_referida": "entregas_insumos",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": false,
+            "nombre": "asignaciones_insumos_id_entrega_foreign"
+        },
+        {
+            "tabla": "asignaciones_insumos",
+            "columnas": [
+                "id_movimiento"
+            ],
+            "tabla_referida": "movimientos_inventario",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": true,
+            "nombre": "asignaciones_insumos_movimiento_foreign"
+        },
+        {
+            "tabla": "ausencias_empleados",
             "columnas": [
                 "id_empleado"
             ],
@@ -4065,19 +4707,19 @@
                 "id"
             ],
             "unica": false,
-            "nombre": "asignaciones_insumos_id_empleado_foreign"
+            "nombre": "ausencias_empleados_id_empleado_foreign"
         },
         {
-            "tabla": "asignaciones_insumos",
+            "tabla": "autenticacion_dos_factores",
             "columnas": [
-                "id_insumo"
+                "id_usuario"
             ],
-            "tabla_referida": "insumos",
+            "tabla_referida": "usuarios",
             "columnas_referidas": [
                 "id"
             ],
-            "unica": false,
-            "nombre": "asignaciones_insumos_id_insumo_foreign"
+            "unica": true,
+            "nombre": "autenticacion_dos_factores_id_usuario_foreign"
         },
         {
             "tabla": "citas",
@@ -4090,6 +4732,18 @@
             ],
             "unica": false,
             "nombre": "citas_id_cliente_foreign"
+        },
+        {
+            "tabla": "citas",
+            "columnas": [
+                "id_nivel"
+            ],
+            "tabla_referida": "niveles_fidelizacion",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": false,
+            "nombre": "citas_id_nivel_foreign"
         },
         {
             "tabla": "citas",
@@ -4152,19 +4806,31 @@
             "nombre": "cobros_id_usuario_creador_foreign"
         },
         {
-            "tabla": "descuentos_manuales_cita",
+            "tabla": "codigos_respaldo",
             "columnas": [
-                "id_motivo_descuento"
+                "id_usuario"
             ],
-            "tabla_referida": "motivos_descuento",
+            "tabla_referida": "autenticacion_dos_factores",
+            "columnas_referidas": [
+                "id_usuario"
+            ],
+            "unica": false,
+            "nombre": "codigos_respaldo_id_usuario_foreign"
+        },
+        {
+            "tabla": "codigos_restablecimiento",
+            "columnas": [
+                "id_usuario"
+            ],
+            "tabla_referida": "usuarios",
             "columnas_referidas": [
                 "id"
             ],
-            "unica": false,
-            "nombre": "descuentos_manuales_motivo_foreign"
+            "unica": true,
+            "nombre": "codigos_restablecimiento_id_usuario_foreign"
         },
         {
-            "tabla": "descuentos_manuales_cita",
+            "tabla": "descuentos_manuales_servicio",
             "columnas": [
                 "id_servicio_cita"
             ],
@@ -4176,7 +4842,19 @@
             "nombre": "descuentos_manuales_servicio_foreign"
         },
         {
-            "tabla": "descuentos_manuales_cita",
+            "tabla": "descuentos_manuales_servicio",
+            "columnas": [
+                "id_motivo_descuento"
+            ],
+            "tabla_referida": "motivos_descuento",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": false,
+            "nombre": "descuentos_manuales_servicio_id_motivo_descuento_foreign"
+        },
+        {
+            "tabla": "descuentos_manuales_servicio",
             "columnas": [
                 "id_usuario"
             ],
@@ -4185,7 +4863,7 @@
                 "id"
             ],
             "unica": false,
-            "nombre": "descuentos_manuales_usuario_foreign"
+            "nombre": "descuentos_manuales_servicio_id_usuario_foreign"
         },
         {
             "tabla": "empleados",
@@ -4200,6 +4878,30 @@
             "nombre": "empleados_id_usuario_foreign"
         },
         {
+            "tabla": "entregas_insumos",
+            "columnas": [
+                "id_empleado"
+            ],
+            "tabla_referida": "empleados",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": false,
+            "nombre": "entregas_insumos_id_empleado_foreign"
+        },
+        {
+            "tabla": "entregas_insumos",
+            "columnas": [
+                "id_usuario_creador"
+            ],
+            "tabla_referida": "usuarios",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": false,
+            "nombre": "entregas_insumos_id_usuario_creador_foreign"
+        },
+        {
             "tabla": "historial_cita",
             "columnas": [
                 "id_cita"
@@ -4209,7 +4911,7 @@
                 "id"
             ],
             "unica": false,
-            "nombre": "eventos_cita_id_cita_foreign"
+            "nombre": "historial_cita_id_cita_foreign"
         },
         {
             "tabla": "historial_cita",
@@ -4221,19 +4923,19 @@
                 "id"
             ],
             "unica": false,
-            "nombre": "eventos_cita_id_usuario_responsable_foreign"
+            "nombre": "historial_cita_id_usuario_responsable_foreign"
         },
         {
-            "tabla": "horarios_estudio",
+            "tabla": "horarios_empleados",
             "columnas": [
-                "id_estudio"
+                "id_empleado"
             ],
-            "tabla_referida": "configuracion_estudio",
+            "tabla_referida": "empleados",
             "columnas_referidas": [
                 "id"
             ],
             "unica": false,
-            "nombre": "horarios_estudio_id_estudio_foreign"
+            "nombre": "horarios_empleados_id_empleado_foreign"
         },
         {
             "tabla": "insumos",
@@ -4246,30 +4948,6 @@
             ],
             "unica": false,
             "nombre": "insumos_id_categoria_foreign"
-        },
-        {
-            "tabla": "jornadas_empleados",
-            "columnas": [
-                "id_empleado"
-            ],
-            "tabla_referida": "empleados",
-            "columnas_referidas": [
-                "id"
-            ],
-            "unica": false,
-            "nombre": "jornadas_empleados_id_empleado_foreign"
-        },
-        {
-            "tabla": "movimientos_inventario",
-            "columnas": [
-                "id_asignacion"
-            ],
-            "tabla_referida": "asignaciones_insumos",
-            "columnas_referidas": [
-                "id"
-            ],
-            "unica": true,
-            "nombre": "movimientos_inventario_id_asignacion_foreign"
         },
         {
             "tabla": "movimientos_inventario",
@@ -4332,27 +5010,25 @@
             "nombre": "movimientos_puntos_id_usuario_creador_foreign"
         },
         {
-            "tabla": "notas_cita",
+            "tabla": "notas_servicio",
             "columnas": [
-                "id_cita"
+                "id_servicio_cita"
             ],
-            "tabla_referida": "citas",
+            "tabla_referida": "servicios_cita",
             "columnas_referidas": [
                 "id"
             ],
             "unica": true,
-            "nombre": "notas_cita_id_cita_foreign"
+            "nombre": "notas_servicio_id_servicio_cita_foreign"
         },
         {
             "tabla": "notificaciones",
             "columnas": [
-                "id_historial_cita",
                 "id_cita",
                 "revision_cita"
             ],
             "tabla_referida": "historial_cita",
             "columnas_referidas": [
-                "id",
                 "id_cita",
                 "numero_revision"
             ],
@@ -4362,14 +5038,26 @@
         {
             "tabla": "notificaciones",
             "columnas": [
-                "id_cita"
+                "id_canal"
             ],
-            "tabla_referida": "citas",
+            "tabla_referida": "canales_notificacion",
             "columnas_referidas": [
                 "id"
             ],
             "unica": false,
-            "nombre": "notificaciones_id_cita_foreign"
+            "nombre": "notificaciones_id_canal_foreign"
+        },
+        {
+            "tabla": "personas",
+            "columnas": [
+                "id_tipo_documento"
+            ],
+            "tabla_referida": "tipos_documento",
+            "columnas_referidas": [
+                "id"
+            ],
+            "unica": false,
+            "nombre": "personas_id_tipo_documento_foreign"
         },
         {
             "tabla": "roles_usuario",
@@ -4396,16 +5084,16 @@
             "nombre": "roles_usuario_id_usuario_foreign"
         },
         {
-            "tabla": "servicios_cita",
+            "tabla": "servicios",
             "columnas": [
-                "id_empleado"
+                "id_categoria"
             ],
-            "tabla_referida": "empleados",
+            "tabla_referida": "categorias_servicio",
             "columnas_referidas": [
                 "id"
             ],
             "unica": false,
-            "nombre": "servicios_cita_empleado_foreign"
+            "nombre": "servicios_id_categoria_foreign"
         },
         {
             "tabla": "servicios_cita",
@@ -4422,14 +5110,14 @@
         {
             "tabla": "servicios_cita",
             "columnas": [
-                "id_nivel"
+                "id_empleado"
             ],
-            "tabla_referida": "niveles_fidelizacion",
+            "tabla_referida": "empleados",
             "columnas_referidas": [
                 "id"
             ],
             "unica": false,
-            "nombre": "servicios_cita_id_nivel_foreign"
+            "nombre": "servicios_cita_id_empleado_foreign"
         },
         {
             "tabla": "servicios_cita",
@@ -4482,9 +5170,29 @@
     ],
     "restricciones_check": [
         {
+            "tabla": "anulaciones_cobro",
+            "nombre": "anulaciones_cobro_motivo_valido",
+            "condicion": "(char_length(trim(`motivo`)) > 0)"
+        },
+        {
             "tabla": "asignaciones_insumos",
-            "nombre": "asignaciones_cantidad_positiva",
-            "condicion": "(`cantidad_entregada` > 0)"
+            "nombre": "asignaciones_cierre_valido",
+            "condicion": "(((`estado` = _utf8mb4\\'en_uso\\') and (`fecha_cierre` is null)) or ((`estado` <> _utf8mb4\\'en_uso\\') and (`fecha_cierre` is not null)))"
+        },
+        {
+            "tabla": "asignaciones_insumos",
+            "nombre": "asignaciones_devolucion_valida",
+            "condicion": "(((`estado` = _utf8mb4\\'devuelto\\') and (`id_movimiento_devolucion` is not null)) or ((`estado` <> _utf8mb4\\'devuelto\\') and (`id_movimiento_devolucion` is null)))"
+        },
+        {
+            "tabla": "ausencias_empleados",
+            "nombre": "ausencias_empleados_fechas_validas",
+            "condicion": "(`fecha_fin` > `fecha_inicio`)"
+        },
+        {
+            "tabla": "cierres_estudio",
+            "nombre": "cierres_estudio_horas_validas",
+            "condicion": "(((`hora_inicio` is null) and (`hora_fin` is null)) or ((`hora_inicio` is not null) and (`hora_fin` is not null) and (`hora_fin` > `hora_inicio`)))"
         },
         {
             "tabla": "citas",
@@ -4497,19 +5205,39 @@
             "condicion": "(`importe` > 0)"
         },
         {
+            "tabla": "codigos_restablecimiento",
+            "nombre": "codigos_restablecimiento_intentos_valido",
+            "condicion": "(`intentos` <= 5)"
+        },
+        {
+            "tabla": "configuracion_estudio",
+            "nombre": "configuracion_estudio_anticipacion_positiva",
+            "condicion": "(`anticipacion_recordatorio_min` > 0)"
+        },
+        {
+            "tabla": "configuracion_estudio",
+            "nombre": "configuracion_estudio_fila_unica",
+            "condicion": "(`id` = 1)"
+        },
+        {
             "tabla": "configuracion_estudio",
             "nombre": "configuracion_monto_por_punto_positivo",
             "condicion": "(`monto_por_punto` > 0)"
         },
         {
-            "tabla": "descuentos_manuales_cita",
-            "nombre": "descuentos_manuales_monto_valido",
-            "condicion": "(`monto` >= 0)"
+            "tabla": "descuentos_manuales_servicio",
+            "nombre": "descuentos_manuales_monto_positivo",
+            "condicion": "(`monto` > 0)"
         },
         {
-            "tabla": "descuentos_manuales_cita",
+            "tabla": "descuentos_manuales_servicio",
             "nombre": "descuentos_manuales_motivo_o_nota",
             "condicion": "((`id_motivo_descuento` is not null) or ((`nota` is not null) and (char_length(trim(`nota`)) > 0)))"
+        },
+        {
+            "tabla": "historial_cita",
+            "nombre": "historial_motivo_cancelacion",
+            "condicion": "((`tipo_cambio` <> _utf8mb4\\'cancelacion\\') or ((`motivo` is not null) and (char_length(trim(`motivo`)) > 0)))"
         },
         {
             "tabla": "historial_cita",
@@ -4517,14 +5245,29 @@
             "condicion": "(`numero_revision` > 0)"
         },
         {
-            "tabla": "motivos_descuento",
-            "nombre": "motivos_descuento_activo_valido",
-            "condicion": "(`activo` in (0,1))"
+            "tabla": "horarios_empleados",
+            "nombre": "horarios_empleados_dia_valido",
+            "condicion": "(`dia_semana` between 1 and 7)"
+        },
+        {
+            "tabla": "horarios_empleados",
+            "nombre": "horarios_empleados_horas_validas",
+            "condicion": "(`hora_fin` > `hora_inicio`)"
+        },
+        {
+            "tabla": "horarios_estudio",
+            "nombre": "horarios_estudio_dia_valido",
+            "condicion": "(`dia_semana` between 1 and 7)"
+        },
+        {
+            "tabla": "horarios_estudio",
+            "nombre": "horarios_estudio_horas_validas",
+            "condicion": "(`hora_fin` > `hora_inicio`)"
         },
         {
             "tabla": "movimientos_inventario",
-            "nombre": "movimientos_inventario_saldos_validos",
-            "condicion": "((`existencias_antes` >= 0) and (`existencias_despues` >= 0) and (`existencias_despues` = (`existencias_antes` + `variacion_cantidad`)))"
+            "nombre": "movimientos_inventario_existencias_validas",
+            "condicion": "(`existencias_despues` >= 0)"
         },
         {
             "tabla": "movimientos_inventario",
@@ -4538,23 +5281,23 @@
         },
         {
             "tabla": "niveles_fidelizacion",
-            "nombre": "niveles_activo_valido",
-            "condicion": "(`activo` in (0,1))"
-        },
-        {
-            "tabla": "niveles_fidelizacion",
-            "nombre": "niveles_estructura_valida",
-            "condicion": "(((`codigo` = _utf8mb4\\'glow\\') and (`orden` = 1) and (`puntos_minimos` = 0) and (`activo` = 1)) or ((`codigo` = _utf8mb4\\'golden\\') and (`orden` = 2) and ((`puntos_minimos` > 0) or ((`activo` = 0) and (`puntos_minimos` = 0)))) or ((`codigo` = _utf8mb4\\'vip\\') and (`orden` = 3) and ((`puntos_minimos` > 0) or ((`activo` = 0) and (`puntos_minimos` = 0)))))"
-        },
-        {
-            "tabla": "niveles_fidelizacion",
             "nombre": "niveles_porcentaje_valido",
             "condicion": "(`porcentaje_descuento` between 0 and 100)"
         },
         {
+            "tabla": "servicios",
+            "nombre": "servicios_duracion_positiva",
+            "condicion": "(`duracion_minutos` > 0)"
+        },
+        {
+            "tabla": "servicios",
+            "nombre": "servicios_precio_valido",
+            "condicion": "(`precio` >= 0)"
+        },
+        {
             "tabla": "servicios_cita",
             "nombre": "servicios_cita_fechas_reales_validas",
-            "condicion": "((`fecha_finalizacion` is null) or (`fecha_inicio_real` is null) or (`fecha_finalizacion` >= `fecha_inicio_real`))"
+            "condicion": "((`fecha_fin_real` is null) or (`fecha_inicio_real` is null) or (`fecha_fin_real` >= `fecha_inicio_real`))"
         },
         {
             "tabla": "servicios_cita",
@@ -4564,15 +5307,21 @@
         {
             "tabla": "servicios_cita",
             "nombre": "servicios_cita_precios_validos",
-            "condicion": "((`precio_lista` >= 0) and (`monto_descuento_automatico` >= 0) and (`monto_descuento_automatico` <= `precio_lista`) and (`precio_acordado` >= 0) and (`precio_acordado` <= (`precio_lista` - `monto_descuento_automatico`)))"
+            "condicion": "((`precio_lista` >= 0) and (`monto_descuento_automatico` >= 0) and (`monto_descuento_automatico` <= `precio_lista`))"
         }
     ],
     "disparadores": [
         {
-            "nombre": "asignaciones_validar_actualizar",
+            "nombre": "asignaciones_insumos_validar_actualizar",
             "tabla": "asignaciones_insumos",
             "momento": "BEFORE",
             "evento": "UPDATE"
+        },
+        {
+            "nombre": "asignaciones_insumos_validar_insertar",
+            "tabla": "asignaciones_insumos",
+            "momento": "BEFORE",
+            "evento": "INSERT"
         },
         {
             "nombre": "citas_validar_actualizacion",
@@ -4587,20 +5336,20 @@
             "evento": "UPDATE"
         },
         {
-            "nombre": "historial_cita_validar_insertar",
-            "tabla": "historial_cita",
-            "momento": "BEFORE",
-            "evento": "INSERT"
-        },
-        {
-            "nombre": "inventario_validar_actualizar",
-            "tabla": "movimientos_inventario",
+            "nombre": "descuentos_manuales_validar_actualizar",
+            "tabla": "descuentos_manuales_servicio",
             "momento": "BEFORE",
             "evento": "UPDATE"
         },
         {
-            "nombre": "inventario_validar_insertar",
-            "tabla": "movimientos_inventario",
+            "nombre": "descuentos_manuales_validar_insertar",
+            "tabla": "descuentos_manuales_servicio",
+            "momento": "BEFORE",
+            "evento": "INSERT"
+        },
+        {
+            "nombre": "historial_cita_validar_insertar",
+            "tabla": "historial_cita",
             "momento": "BEFORE",
             "evento": "INSERT"
         },
@@ -4617,22 +5366,10 @@
             "evento": "DELETE"
         },
         {
-            "nombre": "niveles_no_eliminar_glow",
+            "nombre": "niveles_no_eliminar_inicial",
             "tabla": "niveles_fidelizacion",
             "momento": "BEFORE",
             "evento": "DELETE"
-        },
-        {
-            "nombre": "notificaciones_validar_actualizar",
-            "tabla": "notificaciones",
-            "momento": "BEFORE",
-            "evento": "UPDATE"
-        },
-        {
-            "nombre": "notificaciones_validar_insertar",
-            "tabla": "notificaciones",
-            "momento": "BEFORE",
-            "evento": "INSERT"
         },
         {
             "nombre": "puntos_validar_cliente",

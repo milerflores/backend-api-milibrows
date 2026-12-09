@@ -93,7 +93,7 @@ DB_DATABASE=milibrows_pruebas php artisan test
 
 ## Contrato OpenAPI
 
-El contrato vigente (**72 rutas / 98 operaciones** bajo `/api/v1`) se encuentra en [`docs/openapi.yaml`](docs/openapi.yaml) (sincronizado con `../shared/api/openapi.yaml`). Para regenerarlo tras cambios en rutas o esquemas:
+El contrato vigente (**76 rutas / 104 operaciones** bajo `/api/v1`) se encuentra en [`docs/openapi.yaml`](docs/openapi.yaml) (sincronizado con `../shared/api/openapi.yaml`). Para regenerarlo tras cambios en rutas o esquemas:
 
 ```bash
 node scripts/generar-openapi.cjs

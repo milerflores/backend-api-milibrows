@@ -196,6 +196,17 @@ CREATE TABLE `categorias_inventario` (
   UNIQUE KEY `categorias_inventario_nombre_unique` (`nombre`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `categorias_servicio`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `categorias_servicio` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `orden` smallint unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `categorias_servicio_nombre_unique` (`nombre`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `cierres_estudio`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -913,6 +924,7 @@ DROP TABLE IF EXISTS `servicios`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `servicios` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `id_categoria` bigint unsigned DEFAULT NULL,
   `nombre` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `precio` decimal(12,2) NOT NULL,
   `duracion_minutos` smallint unsigned NOT NULL,
@@ -923,6 +935,8 @@ CREATE TABLE `servicios` (
   `fecha_actualizacion` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `servicios_nombre_unique` (`nombre`),
+  KEY `servicios_id_categoria_foreign` (`id_categoria`),
+  CONSTRAINT `servicios_id_categoria_foreign` FOREIGN KEY (`id_categoria`) REFERENCES `categorias_servicio` (`id`),
   CONSTRAINT `servicios_duracion_positiva` CHECK ((`duracion_minutos` > 0)),
   CONSTRAINT `servicios_precio_valido` CHECK ((`precio` >= 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

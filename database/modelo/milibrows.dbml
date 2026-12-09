@@ -40,6 +40,12 @@ Table categorias_inventario {
   nombre "varchar(255)" [not null]
 }
 
+Table categorias_servicio {
+  id "bigint unsigned" [not null, pk, increment]
+  nombre "varchar(100)" [not null, unique]
+  orden "smallint unsigned" [not null, default: 0]
+}
+
 Table citas {
   id "bigint unsigned" [not null, pk, increment]
   id_cliente "bigint unsigned" [not null]
@@ -369,6 +375,7 @@ Table roles_usuario {
 
 Table servicios {
   id "bigint unsigned" [not null, pk, increment]
+  id_categoria "bigint unsigned" [null]
   nombre "varchar(255)" [not null]
   precio "decimal(12,2)" [not null]
   duracion_minutos "smallint unsigned" [not null]
@@ -474,6 +481,7 @@ Ref: notificaciones.(id_historial_cita, id_cita, revision_cita) > historial_cita
 Ref: notificaciones.id_cita > citas.id
 Ref: roles_usuario.id_rol > roles.id
 Ref: roles_usuario.id_usuario > usuarios.id
+Ref: servicios.id_categoria > categorias_servicio.id
 Ref: servicios_cita.id_empleado > empleados.id
 Ref: servicios_cita.id_cita > citas.id
 Ref: servicios_cita.id_nivel > niveles_fidelizacion.id

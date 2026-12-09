@@ -3,6 +3,7 @@
 namespace App\Modules\Agenda;
 
 use App\Http\Controllers\Controller;
+use App\Models\CategoriaServicio;
 use App\Models\Cita;
 use App\Models\Empleado;
 use App\Models\Servicio;
@@ -15,7 +16,10 @@ class AgendaController extends Controller
 {
     public function catalogo()
     {
-        return ['datos' => Servicio::where('activo', true)->orderBy('nombre')->get()];
+        return [
+            'datos' => Servicio::where('activo', true)->orderBy('nombre')->get(),
+            'categorias' => CategoriaServicio::ordenadas()->get(['id', 'nombre', 'orden']),
+        ];
     }
 
     public function estilistas()

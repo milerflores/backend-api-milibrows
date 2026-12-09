@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Servicio extends Model
 {
@@ -22,6 +23,11 @@ class Servicio extends Model
 
     public $timestamps = true;
 
+    public function categoria(): BelongsTo
+    {
+        return $this->belongsTo(CategoriaServicio::class, 'id_categoria');
+    }
+
     public function getImagenUrlAttribute(): ?string
     {
         return $this->imagen_ruta
@@ -32,6 +38,7 @@ class Servicio extends Model
     protected function casts(): array
     {
         return [
+            'id_categoria' => 'integer',
             'precio' => 'decimal:2',
             'duracion_minutos' => 'integer',
             'activo' => 'boolean',

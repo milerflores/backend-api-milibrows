@@ -5,6 +5,7 @@ namespace App\Modules\Administracion;
 use App\Http\Controllers\Controller;
 use App\Models\Aviso;
 use App\Models\CanalNotificacion;
+use App\Models\CategoriaServicio;
 use App\Models\CierreEstudio;
 use App\Models\Cita;
 use App\Models\Cobro;
@@ -28,7 +29,40 @@ class AdministracionController extends Controller
 {
     public function servicios()
     {
-        return Api::pagina(Servicio::orderBy('nombre'));
+        return Api::pagina(Servicio::orderBy('nombre')) + ['categorias' => CategoriaServicio::ordenadas()->get()];
+    }
+
+    public function categoriasServicio()
+    {
+        return ['datos' => CategoriaServicio::ordenadas()->withCount('servicios')->get()];
+    }
+
+    public function guardarCategoriaServicio(Request $r, ?int $id = null)
+    {
+        $c = $id ? CategoriaServicio::findOrFail($id) : new CategoriaServicio;
+        $p = $id ? 'sometimes' : 'required';
+        $d = $r->validate([
+            'nombre' => [$p, 'required', 'string', 'max:100', Rule::unique('categorias_servicio', 'nombre')->ignore($id)],
+            'orden' => 'sometimes|integer|between:0,65535',
+        ], [
+            'nombre.unique' => 'Ya existe una categoría con ese nombre.',
+        ]);
+        $c->fill($d)->save();
+
+        return response()->json(['datos' => $c->fresh()->loadCount('servicios')], $id ? 200 : 201);
+    }
+
+    public function eliminarCategoriaServicio(int $id)
+    {
+        DB::transaction(function () use ($id) {
+            $c = CategoriaServicio::lockForUpdate()->findOrFail($id);
+            if (Servicio::where('id_categoria', $c->id)->exists()) {
+                abort(409, 'No se puede eliminar esta categoría porque tiene servicios asignados. Muévelos a otra categoría primero.');
+            }
+            $c->delete();
+        }, 3);
+
+        return response()->noContent();
     }
 
     public function guardarServicio(Request $r, ?int $id = null)
@@ -39,6 +73,7 @@ class AdministracionController extends Controller
         $p = $id ? 'sometimes' : 'required';
         $d = $r->validate([
             'nombre' => [$p, 'required', 'string', 'max:255', Rule::unique('servicios', 'nombre')->ignore($id)],
+            'id_categoria' => 'sometimes|nullable|integer|exists:categorias_servicio,id',
             'precio' => "$p|numeric|decimal:0,2|min:0|max:9999999999.99",
             'duracion_minutos' => "$p|integer|between:1,720",
             'activo' => 'sometimes|boolean',
