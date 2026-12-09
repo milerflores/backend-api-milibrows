@@ -138,6 +138,28 @@ class AccesoTest extends TestCase
         $this->postJson('/api/v1/acceso/restablecer-contrasena', $data)->assertUnprocessable();
     }
 
+    public function test_enlace_de_recuperacion_lleva_al_personal_al_panel_y_al_cliente_al_portal(): void
+    {
+        config(['milibrows.frontend_url' => 'https://portal.test', 'milibrows.panel_url' => 'https://panel.test/']);
+        Notification::fake();
+
+        $casos = [
+            'cliente' => 'https://portal.test/restablecer-contrasena?',
+            'recepcion' => 'https://panel.test/restablecer-contrasena?',
+            'estilista' => 'https://panel.test/restablecer-contrasena?',
+            'administracion' => 'https://panel.test/restablecer-contrasena?',
+        ];
+        foreach ($casos as $rol => $esperado) {
+            $u = $this->usuario($rol);
+            $this->postJson('/api/v1/acceso/solicitar-restablecimiento', ['correo' => $u->correo])->assertOk();
+            Notification::assertSentTo($u, ResetPassword::class, function ($aviso) use ($u, $esperado) {
+                $this->assertStringStartsWith($esperado, $aviso->toMail($u)->actionUrl);
+
+                return true;
+            });
+        }
+    }
+
     public function test_enlace_de_recuperacion_conserva_hash_caducidad_y_limite_de_envios(): void
     {
         Notification::fake();

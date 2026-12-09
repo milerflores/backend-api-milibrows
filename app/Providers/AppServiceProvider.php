@@ -26,7 +26,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        ResetPassword::createUrlUsing(fn ($user, $token) => rtrim(config('milibrows.frontend_url'), '/').'/restablecer-contrasena?'.http_build_query(['token' => $token, 'correo' => $user->correo]));
+        // El personal restablece su contraseña en el panel interno; los clientes, en el portal.
+        ResetPassword::createUrlUsing(function ($user, $token) {
+            $base = $user->es('administracion', 'recepcion', 'estilista')
+                ? config('milibrows.panel_url')
+                : config('milibrows.frontend_url');
+
+            return rtrim($base, '/').'/restablecer-contrasena?'.http_build_query(['token' => $token, 'correo' => $user->correo]);
+        });
         RateLimiter::for('acceso', fn (Request $r) => [
             Limit::perMinute(5)->by($r->ip().'|'.mb_strtolower((string) $r->input('correo'))),
             Limit::perMinute(20)->by('ip:'.$r->ip()),
