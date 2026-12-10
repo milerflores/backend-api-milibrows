@@ -130,7 +130,12 @@ class AccesoController extends Controller
     public function solicitar(Request $r)
     {
         $r->validate(['correo' => 'required|email']);
-        Password::sendResetLink(['correo' => mb_strtolower($r->correo), 'activo' => true]);
+        try {
+            Password::sendResetLink(['correo' => mb_strtolower($r->correo), 'activo' => true]);
+        } catch (\Throwable $error) {
+            // Un fallo del servidor de correo no debe revelar si la cuenta existe; queda en el log.
+            report($error);
+        }
 
         return ['mensaje' => 'Si el correo está registrado y activo, recibirá un enlace temporal.'];
     }

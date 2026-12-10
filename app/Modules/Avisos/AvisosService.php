@@ -2,6 +2,7 @@
 
 namespace App\Modules\Avisos;
 
+use App\Mail\AvisoCita;
 use App\Models\Aviso;
 use App\Models\CanalNotificacion;
 use App\Models\Cita;
@@ -40,7 +41,9 @@ class AvisosService
                     ]
                 );
                 if ($tipo !== 'recordatorio') {
-                    DB::afterCommit(fn () => EnviarAviso::dispatch($a->id));
+                    // Se envía al terminar la respuesta HTTP: no requiere un worker de colas
+                    // (Heroku solo ejecuta el dyno web) y el cliente no espera al servidor SMTP.
+                    DB::afterCommit(fn () => EnviarAviso::dispatchAfterResponse($a->id));
                 }
             }
         }
@@ -60,7 +63,7 @@ class AvisosService
             return;
         }
         DB::transaction(function () use ($referencia) {
-            $c = Cita::with(['servicios', 'cliente.persona.usuario'])->lockForUpdate()->findOrFail($referencia->id_cita);
+            $c = Cita::with(['servicios.servicio', 'servicios.empleado.usuario.persona', 'cliente.persona.usuario'])->lockForUpdate()->findOrFail($referencia->id_cita);
             $a = Aviso::with('canal')->lockForUpdate()->findOrFail($referencia->id);
             if ($a->estado !== 'pendiente' || $a->fecha_programada->isFuture()) {
                 return;
@@ -99,18 +102,8 @@ class AvisosService
                 return;
             }
 
-            $asunto = match ($a->tipo) {
-                'confirmacion' => 'Confirmación de cita',
-                'reprogramacion' => 'Reprogramación de cita',
-                'cancelacion' => 'Cancelación de cita',
-                default => 'Recordatorio de cita',
-            };
-            $cuerpo = $a->tipo === 'cancelacion'
-                ? 'Su cita en '.config('app.name', 'MiliBrows Studio').' del '.$c->fecha->format('Y-m-d').' ha sido cancelada.'
-                : 'Su cita en '.config('app.name', 'MiliBrows Studio').' está confirmada para '.$inicio->format('Y-m-d H:i').' ('.config('app.timezone').').';
-
             try {
-                Mail::raw($cuerpo, fn ($m) => $m->to($correo)->subject($asunto));
+                Mail::to($correo)->send(new AvisoCita($c, $a->tipo));
                 $a->update(['estado' => 'enviada', 'fecha_envio' => now()]);
             } catch (\Throwable $error) {
                 report($error);
