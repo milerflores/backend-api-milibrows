@@ -131,6 +131,7 @@ class User extends Authenticatable
             'id_cliente' => $this->idCliente(),
             'id_empleado' => $this->empleado?->id,
             'segundo_factor_configurado' => $this->tieneSegundoFactorConfirmado(),
+            'correo_verificado' => $this->hasVerifiedEmail(),
         ];
     }
 }

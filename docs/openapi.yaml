@@ -1221,6 +1221,120 @@ paths:
                 - "contrasena_actual"
                 - "contrasena"
                 - "contrasena_confirmacion"
+  "/acceso/verificar-correo/{id}/{hash}":
+    get:
+      operationId: "get__acceso_verificar_correo_id_hash"
+      summary: "Verificar el correo con el enlace firmado enviado al registrarse"
+      tags:
+        - "acceso"
+      description: "Público. Enlace temporal firmado (24 h por defecto). Responde siempre con una página HTML que indica si la verificación fue correcta."
+      security: []
+      "x-permisos": "Público."
+      responses:
+        "200":
+          description: "Página HTML con el resultado de la verificación."
+          content:
+            "text/html":
+              schema:
+                type: "string"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "hash"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            description: "sha1 del correo de acceso."
+        -
+          name: "expires"
+          in: "query"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+          description: ""
+        -
+          name: "signature"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+          description: ""
+  "/acceso/reenviar-verificacion":
+    post:
+      operationId: "post__acceso_reenviar_verificacion"
+      summary: "Reenviar el enlace de verificación de correo (máximo uno por minuto)"
+      tags:
+        - "acceso"
+      description: "Cliente; registros propios."
+      security:
+        -
+          sesionWeb: []
+        -
+          tokenMovil: []
+      "x-permisos": "Cliente; registros propios."
+      responses:
+        "200":
+          description: "Enlace reenviado o correo ya verificado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Mensaje"
+        "401":
+          description: "Sesión o token ausente, inválido o expirado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Rol, propietario, acceso activo, MFA o tipo de cliente no autorizado."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "Registro inexistente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "Conflicto de estado, intervalo ocupado, duplicado o stock insuficiente."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "419":
+          description: "CSRF inválido o expirado en una petición web."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "422":
+          description: "Validación de los datos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "Demasiados intentos."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Error interno sin detalles sensibles."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/servicios":
     get:
       operationId: "get__servicios"
@@ -1778,13 +1892,13 @@ paths:
       summary: "Crear una cita confirmada (soporta múltiples especialistas)"
       tags:
         - "citas"
-      description: "Cliente, Administración con MFA o Recepción."
+      description: "Cliente con correo verificado, Administración con MFA o Recepción."
       security:
         -
           sesionWeb: []
         -
           tokenMovil: []
-      "x-permisos": "Cliente, Administración con MFA o Recepción."
+      "x-permisos": "Cliente con correo verificado, Administración con MFA o Recepción."
       responses:
         "201":
           description: "Operación correcta"
@@ -9364,6 +9478,9 @@ schemas:
             type: "null"
       segundo_factor_configurado:
         type: "boolean"
+      correo_verificado:
+        type: "boolean"
+        description: "Falso para clientes registrados que aún no abren el enlace de verificación; no pueden reservar hasta verificar."
   Credenciales:
     type: "object"
     properties:

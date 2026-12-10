@@ -207,6 +207,8 @@ class DatosPruebaSeeder extends Seeder
             'correo' => $datos['correo'],
             'contrasena' => $datos['contrasena'],
         ]);
+        // Los correos @milibrows.test no reciben mensajes: las cuentas de prueba nacen verificadas.
+        $u->markEmailAsVerified();
         $u->roles()->attach(Rol::where('codigo', $datos['rol'])->sole()->id);
         if ($datos['rol'] === 'cliente') {
             Cliente::create(['id_persona' => $persona->id]);

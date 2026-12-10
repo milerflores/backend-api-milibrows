@@ -139,6 +139,7 @@ class AgendaController extends Controller
             'servicios.*.hora_inicio' => 'required|date_format:H:i',
         ]);
         if ($r->user()->es('cliente')) {
+            abort_unless($r->user()->hasVerifiedEmail(), 403, 'Verifica tu correo para poder reservar. Revisa tu bandeja de entrada o solicita un nuevo enlace.');
             abort_if($r->has('id_cliente'), 403, 'La identidad se obtiene de la cuenta.');
             $d['id_cliente'] = $r->user()->idCliente();
             $d['origen'] = 'web';

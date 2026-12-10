@@ -146,7 +146,12 @@ Route::prefix('v1')->group(function () {
         Route::post('solicitar-restablecimiento', [Acceso::class, 'solicitar']);
         Route::post('restablecer-contrasena', [Acceso::class, 'restablecer']);
         Route::post('token-movil', [Acceso::class, 'token']);
+        // Enlace firmado del correo de verificación; responde con una página HTML.
+        Route::get('verificar-correo/{id}/{hash}', [Acceso::class, 'verificarCorreo'])
+            ->whereNumber('id')
+            ->name('acceso.verificar-correo');
     });
+    Route::post('acceso/reenviar-verificacion', [Acceso::class, 'reenviarVerificacion'])->middleware(['auth:sanctum', 'habilitado', 'throttle:acceso']);
     Route::delete('acceso/token-movil', [Acceso::class, 'revocar'])->middleware(['auth:sanctum', 'habilitado']);
     Route::put('acceso/contrasena', [Acceso::class, 'cambiarContrasena'])->middleware(['auth:sanctum', 'habilitado', 'throttle:acceso']);
 });

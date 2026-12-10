@@ -10,6 +10,7 @@ use App\Models\Rol;
 use App\Models\TipoDocumento;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -185,5 +186,48 @@ class AccesoTest extends TestCase
         DB::table('codigos_restablecimiento')->update(['fecha_creacion' => now()->subMinutes(61)]);
         $this->artisan('auth:clear-resets')->assertSuccessful();
         $this->assertDatabaseCount('codigos_restablecimiento', 0);
+    }
+
+    public function test_registro_envia_verificacion_y_bloquea_reservas_hasta_verificar_el_correo(): void
+    {
+        Notification::fake();
+        $this->postJson('/api/v1/acceso/registro', [
+            'id_tipo_documento' => $this->idTipoDni(),
+            'numero_documento' => '44556677',
+            'nombre' => 'Rosa',
+            'apellido_paterno' => 'Quispe',
+            'correo' => 'rosa@example.test',
+            'contrasena' => 'Segura12345',
+            'contrasena_confirmacion' => 'Segura12345',
+        ])->assertCreated()->assertJsonPath('datos.correo_verificado', false);
+        $u = User::where('correo', 'rosa@example.test')->sole();
+        Notification::assertSentToTimes($u, VerifyEmail::class, 1);
+
+        [, , , $reserva] = $this->escenario();
+        $this->actingAs($u)->postJson('/api/v1/citas', $reserva)
+            ->assertForbidden()
+            ->assertJsonPath('mensaje', 'Verifica tu correo para poder reservar. Revisa tu bandeja de entrada o solicita un nuevo enlace.');
+
+        // Reenvío limitado a un enlace por minuto.
+        $this->postJson('/api/v1/acceso/reenviar-verificacion')->assertOk();
+        $this->postJson('/api/v1/acceso/reenviar-verificacion')->assertStatus(429);
+        Notification::assertSentToTimes($u, VerifyEmail::class, 2);
+
+        // El enlace apunta a la API y caduca; uno alterado no verifica la cuenta.
+        $url = call_user_func(VerifyEmail::$createUrlCallback, $u);
+        $this->assertStringStartsWith(rtrim(config('app.url'), '/').'/api/v1/acceso/verificar-correo/'.$u->id.'/', $url);
+        $this->get($url.'0')->assertOk()->assertSee('Enlace inválido o vencido');
+        $this->assertFalse($u->fresh()->hasVerifiedEmail());
+
+        $this->get($url)->assertOk()->assertSee('¡Correo verificado!', false);
+        $this->assertTrue($u->fresh()->hasVerifiedEmail());
+        // actingAs conserva el modelo en memoria; en producción cada petición lo lee de la base.
+        $this->actingAs($u->fresh());
+        $this->getJson('/api/v1/mi-perfil')->assertOk()->assertJsonPath('datos.correo_verificado', true);
+        $this->postJson('/api/v1/acceso/reenviar-verificacion')->assertOk()->assertJsonPath('mensaje', 'Tu correo ya está verificado.');
+        $this->postJson('/api/v1/citas', $reserva)->assertCreated();
+
+        $this->travel(config('milibrows.verificacion_horas') + 1)->hours();
+        $this->get($url)->assertOk()->assertSee('Enlace inválido o vencido');
     }
 }

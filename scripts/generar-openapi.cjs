@@ -29,7 +29,7 @@ const schemas = {
  Meta:obj({pagina:integer(),total:integer({minimum:0}),ultima_pagina:integer()}),
  TipoDocumento:obj({id:integer(),codigo:str({maxLength:20,examples:['DNI','CE','PAS']}),nombre:shortName,activo:bool}),
  Persona:obj({...stamp,id_tipo_documento:integer(),tipo_documento:nullable(ref('TipoDocumento')),numero_documento:str({maxLength:20}),nombre:shortName,apellido_paterno:shortName,apellido_materno:nullable(shortName),nombre_completo:name,telefono:nullable(str({maxLength:30})),correo_contacto:nullable(email)}),
- Perfil:obj({id:integer(),correo:email,activo:bool,roles:arr(role),persona:nullable(ref('Persona')),id_cliente:nullable(integer()),id_empleado:nullable(integer()),segundo_factor_configurado:bool}),
+ Perfil:obj({id:integer(),correo:email,activo:bool,roles:arr(role),persona:nullable(ref('Persona')),id_cliente:nullable(integer()),id_empleado:nullable(integer()),segundo_factor_configurado:bool,correo_verificado:{...bool,description:'Falso para clientes registrados que aún no abren el enlace de verificación; no pueden reservar hasta verificar.'}}),
  Credenciales:obj({correo:email,contrasena:str({writeOnly:true})},['correo','contrasena']),
  Registro:obj({id_tipo_documento:integer(),numero_documento:str({maxLength:20}),nombre:shortName,apellido_paterno:shortName,apellido_materno:nullable(shortName),telefono:nullable(str({maxLength:30})),correo:email,contrasena:password,contrasena_confirmacion:password},['id_tipo_documento','numero_documento','nombre','apellido_paterno','correo','contrasena','contrasena_confirmacion']),
  Restablecimiento:obj({correo:email,token:str(),contrasena:password,contrasena_confirmacion:password},['correo','token','contrasena','contrasena_confirmacion']),
@@ -152,6 +152,11 @@ op('post','/acceso/segundo-factor/confirmar','Confirmar TOTP y generar códigos 
 op('post','/acceso/segundo-factor/verificar','Verificar el segundo factor con TOTP o código de respaldo',{access:'personal',request:{...obj({codigo:str({pattern:'^\\d{6}$'}),codigo_recuperacion:str({maxLength:100})}),anyOf:[{required:['codigo']},{required:['codigo_recuperacion']}]}}).responses['200']=msg('Segundo factor verificado.');
 op('post','/acceso/segundo-factor/codigos-respaldo','Regenerar códigos de respaldo de un solo uso (invalida los anteriores)',{access:'personal',request:obj({contrasena:str({writeOnly:true})},['contrasena']),result:obj({codigos_recuperacion:arr(str())})});
 op('put','/acceso/contrasena','Cambiar la contraseña del usuario autenticado (revoca otras sesiones y tokens)',{access:'autenticado',session:false,request:obj({contrasena_actual:str({writeOnly:true}),contrasena:str({minLength:10,writeOnly:true}),contrasena_confirmacion:str({minLength:10,writeOnly:true})},['contrasena_actual','contrasena','contrasena_confirmacion'])}).responses['200']=msg('Contraseña actualizada correctamente.');
+const verificarCorreo=op('get','/acceso/verificar-correo/{id}/{hash}','Verificar el correo con el enlace firmado enviado al registrarse',{access:'publico',session:false,query:[['expires',integer()],['signature',str()]],description:'Enlace temporal firmado (24 h por defecto). Responde siempre con una página HTML que indica si la verificación fue correcta.'});
+verificarCorreo.parameters.find(p=>p.name==='hash').schema=str({description:'sha1 del correo de acceso.'});
+verificarCorreo.parameters.forEach(p=>{if(['expires','signature'].includes(p.name))p.required=true;});
+verificarCorreo.responses={'200':{description:'Página HTML con el resultado de la verificación.',content:{'text/html':{schema:str()}}}};
+op('post','/acceso/reenviar-verificacion','Reenviar el enlace de verificación de correo (máximo uno por minuto)',{access:'cliente',session:false}).responses['200']=msg('Enlace reenviado o correo ya verificado.');
 
 op('get','/servicios','Consultar catálogo activo de servicios y sus categorías',{access:'publico',session:false,result:arr(ref('Servicio')),extra:{categorias:arr(ref('CategoriaServicio'))},description:'Los servicios con id_categoria nulo se muestran como "Sin categoría".'});
 const imagenServicio=op('get','/servicios/{id}/imagen','Consultar imagen del servicio',{access:'publico',session:false});
@@ -163,7 +168,7 @@ op('get','/estudio','Consultar configuración pública del estudio, horarios y n
 op('get','/horario-estudio','Consultar días y horarios de atención del estudio',{access:'publico',session:false,result:arr(ref('Horario'))});
 op('get','/disponibilidad','Consultar estilistas e intervalos libres (descuenta cierres y ausencias)',{access:'publico',session:false,result:arr(ref('Disponibilidad')),query:[['fecha',day],['ids_servicios[]',ids],['id_empleado',integer()]]});
 
-op('post','/citas','Crear una cita confirmada (soporta múltiples especialistas)',{access:'Cliente, Administración con MFA o Recepción.',session:false,request:ref('Reserva'),result:ref('Cita'),code:201});
+op('post','/citas','Crear una cita confirmada (soporta múltiples especialistas)',{access:'Cliente con correo verificado, Administración con MFA o Recepción.',session:false,request:ref('Reserva'),result:ref('Cita'),code:201});
 op('get','/citas','Consultar agenda según rol y registro',{access:'compartido',session:false,list:true,result:ref('Cita'),query:citasQuery});
 op('get','/citas/{id}','Consultar cita, servicios, notas, descuentos y cobros',{access:'compartido',session:false,result:ref('Cita')});
 op('get','/citas/{id}/disponibilidad','Consultar disponibilidad de reprogramación',{access:'Cliente propietario; Administración con MFA o Recepción.',session:false,result:arr(ref('Disponibilidad')),query:[['fecha',day],['id_empleado',integer()],['id_servicio_cita',integer()]]});

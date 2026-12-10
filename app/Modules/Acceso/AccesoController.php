@@ -15,9 +15,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
+
+use function Illuminate\Support\defer;
 
 class AccesoController extends Controller
 {
@@ -67,7 +70,61 @@ class AccesoController extends Controller
             return $u->load(['persona.tipoDocumento', 'persona.cliente', 'roles', 'empleado', 'autenticacionDosFactores']);
         }, 3);
 
+        // Se envía al terminar la respuesta para no hacer esperar al cliente por el servidor SMTP.
+        defer(fn () => $this->enviarVerificacion($u));
+
         return response()->json(['datos' => $u->perfil()], 201);
+    }
+
+    public function verificarCorreo(Request $r, int $id, string $hash)
+    {
+        $u = User::find($id);
+        $valido = $r->hasValidRelativeSignature()
+            && $u
+            && hash_equals(sha1($u->getEmailForVerification()), $hash);
+
+        if (! $valido) {
+            return response()->view('verificacion-correo', [
+                'exito' => false,
+                'titulo' => 'Enlace inválido o vencido',
+                'mensaje' => 'Inicia sesión en el portal de reservas y solicita un nuevo enlace de verificación.',
+            ]);
+        }
+        if (! $u->hasVerifiedEmail()) {
+            $u->markEmailAsVerified();
+        }
+
+        return response()->view('verificacion-correo', [
+            'exito' => true,
+            'titulo' => '¡Correo verificado!',
+            'mensaje' => 'Tu cuenta está lista. Ya puedes reservar tus citas desde el portal o la app.',
+        ]);
+    }
+
+    public function reenviarVerificacion(Request $r)
+    {
+        $u = $r->user();
+        abort_unless($u->es('cliente'), 403);
+        if ($u->hasVerifiedEmail()) {
+            return ['mensaje' => 'Tu correo ya está verificado.'];
+        }
+        $clave = 'verificacion-correo:'.$u->id;
+        // Un enlace por minuto como máximo.
+        abort_if(RateLimiter::tooManyAttempts($clave, 1), 429);
+        RateLimiter::hit($clave, 60);
+        defer(fn () => $this->enviarVerificacion($u));
+
+        return ['mensaje' => 'Te enviamos un nuevo enlace a '.$u->correo.'. Revisa tu bandeja de entrada y la carpeta de spam.'];
+    }
+
+    private function enviarVerificacion(User $u): void
+    {
+        try {
+            $u->sendEmailVerificationNotification();
+        } catch (\Throwable $error) {
+            // Un fallo del servidor de correo no debe impedir el registro; el cliente puede reenviarlo.
+            report($error);
+        }
     }
 
     private function credenciales(Request $r): User
