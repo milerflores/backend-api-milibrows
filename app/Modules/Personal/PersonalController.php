@@ -153,7 +153,7 @@ class PersonalController extends Controller
             $d['numero_documento'] = $numero;
         }
 
-        $nuevaRuta = $r->hasFile('imagen') ? $r->file('imagen')->store('estilistas', 'public') : null;
+        $nuevaRuta = $r->hasFile('imagen') ? $r->file('imagen')->store('estilistas', config('milibrows.disco_imagenes')) : null;
         abort_if($nuevaRuta === false, 500, 'No se pudo almacenar la imagen.');
         try {
             DB::transaction(function () use ($e, $d, $r, $nuevaRuta) {
@@ -230,7 +230,7 @@ class PersonalController extends Controller
     private function eliminarImagen(string $ruta): void
     {
         try {
-            Storage::disk('public')->delete($ruta);
+            Storage::disk(config('milibrows.disco_imagenes'))->delete($ruta);
         } catch (Throwable $error) {
             report($error);
         }

@@ -66,9 +66,9 @@ class AgendaController extends Controller
         $esAdmin = $this->esAdminHabilitado($r);
         $esPublica = $e->activo && $e->admite_reservas && ($e->usuario?->activo ?? false) && $e->usuario->es('estilista');
         abort_unless($esAdmin || $esPublica, 404);
-        abort_unless($e->imagen_ruta && Storage::disk('public')->exists($e->imagen_ruta), 404);
+        abort_unless($e->imagen_ruta && Storage::disk(config('milibrows.disco_imagenes'))->exists($e->imagen_ruta), 404);
 
-        return Storage::disk('public')->response($e->imagen_ruta, null, [
+        return Storage::disk(config('milibrows.disco_imagenes'))->response($e->imagen_ruta, null, [
             'Cache-Control' => 'public, max-age=3600',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -79,9 +79,9 @@ class AgendaController extends Controller
         $s = Servicio::findOrFail($id);
         $esAdmin = $this->esAdminHabilitado($r);
         abort_unless($esAdmin || $s->activo, 404);
-        abort_unless($s->imagen_ruta && Storage::disk('public')->exists($s->imagen_ruta), 404);
+        abort_unless($s->imagen_ruta && Storage::disk(config('milibrows.disco_imagenes'))->exists($s->imagen_ruta), 404);
 
-        return Storage::disk('public')->response($s->imagen_ruta, null, [
+        return Storage::disk(config('milibrows.disco_imagenes'))->response($s->imagen_ruta, null, [
             'Cache-Control' => 'public, max-age=3600',
             'X-Content-Type-Options' => 'nosniff',
         ]);

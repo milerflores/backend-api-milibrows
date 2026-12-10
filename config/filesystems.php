@@ -60,6 +60,23 @@ return [
             'report' => false,
         ],
 
+        // Cloudflare R2 (compatible con S3). Heroku borra su disco en cada despliegue
+        // o reinicio, por eso las imágenes subidas se guardan aquí en producción.
+        'r2' => [
+            'driver' => 's3',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => 'auto',
+            'bucket' => env('R2_BUCKET'),
+            'endpoint' => env('R2_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => true,
+        ],
+
     ],
 
     /*
