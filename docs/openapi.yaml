@@ -1873,7 +1873,7 @@ paths:
               type: "integer"
               minimum: 1
             minItems: 1
-            maxItems: 20
+            maxItems: 2
             uniqueItems: true
           description: ""
           style: "form"
@@ -9815,7 +9815,8 @@ schemas:
         items:
           "$ref": "#/components/schemas/ServicioReserva"
         minItems: 1
-        maxItems: 20
+        maxItems: 2
+        description: "Máximo configurable (MAX_SERVICIOS_CITA); consultar max_servicios_cita en GET /estudio."
       id_cliente:
         type: "integer"
         minimum: 1
@@ -11157,6 +11158,10 @@ schemas:
         pattern: "^\\d+\\.\\d{2}$"
         examples:
           - "60.00"
+      max_servicios_cita:
+        type: "integer"
+        minimum: 1
+        description: "Máximo de servicios por cita nueva, para clientes y personal."
       horarios:
         type: "array"
         items:

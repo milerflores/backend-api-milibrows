@@ -46,6 +46,38 @@ class AgendaTest extends TestCase
         $this->actingAs($estilista2)->getJson('/api/v1/citas')->assertOk()->assertJsonCount(1, 'datos');
     }
 
+    public function test_limite_de_servicios_por_cita_aplica_a_reservas_nuevas_y_se_publica(): void
+    {
+        [$cliente, $estilista, $servicios, $datos] = $this->escenario();
+        // Cita previa al límite (3 servicios) que debe seguir pudiendo reprogramarse.
+        $previa = $this->actingAs($cliente)->postJson('/api/v1/citas', $datos)->assertCreated()->json('datos.id');
+        config(['milibrows.max_servicios_cita' => 2]);
+
+        $this->getJson('/api/v1/estudio')->assertOk()->assertJsonPath('datos.max_servicios_cita', 2);
+
+        $ids = $servicios->map(fn ($s) => 'ids_servicios[]='.$s->id)->implode('&');
+        $this->getJson('/api/v1/disponibilidad?fecha='.$datos['fecha'].'&'.$ids)
+            ->assertUnprocessable()
+            ->assertJsonPath('errores.ids_servicios.0', 'Una cita puede incluir como máximo 2 servicios.');
+
+        $tres = ['fecha' => $datos['fecha'], 'servicios' => array_map(
+            fn ($linea) => [...$linea, 'hora_inicio' => CarbonImmutable::createFromFormat('H:i', $linea['hora_inicio'])->addHours(3)->format('H:i')],
+            $datos['servicios'],
+        )];
+        $this->postJson('/api/v1/citas', $tres)
+            ->assertUnprocessable()
+            ->assertJsonPath('errores.servicios.0', 'Una cita puede incluir como máximo 2 servicios.');
+
+        $recepcion = $this->usuario('recepcion');
+        $this->actingAs($recepcion)->postJson('/api/v1/citas', [...$tres, 'id_cliente' => $cliente->idCliente()])
+            ->assertUnprocessable();
+
+        $dos = [...$tres, 'servicios' => array_slice($tres['servicios'], 0, 2)];
+        $this->actingAs($cliente)->postJson('/api/v1/citas', $dos)->assertCreated();
+
+        $this->postJson('/api/v1/citas/'.$previa.'/reprogramar', ['fecha' => $datos['fecha']])->assertOk();
+    }
+
     public function test_cierres_estudio_y_ausencias_bloquean_disponibilidad_y_reservas(): void
     {
         [$cliente, $estilista, $servicios, $datos] = $this->escenario();

@@ -58,6 +58,8 @@ trait Soporte
 
     protected function escenario(): array
     {
+        // El escenario base usa una cita de 3 servicios, como las registradas antes del límite actual.
+        config(['milibrows.max_servicios_cita' => 3]);
         $cliente = $this->usuario();
         $estilista = $this->usuario('estilista');
         $e = $estilista->empleado;

@@ -13,7 +13,9 @@ const email = str({format:'email',maxLength:255});
 const text = str({maxLength:2000}), name = str({maxLength:255}), shortName = str({maxLength:100});
 const money = str({pattern:'^\\d+\\.\\d{2}$',examples:['60.00']});
 const amount = {anyOf:[{type:'number',minimum:0,maximum:9999999999.99},str({pattern:'^\\d+(\\.\\d{1,2})?$'})]};
-const ids = {type:'array',items:integer(),minItems:1,maxItems:20,uniqueItems:true};
+// Valor predeterminado de config('milibrows.max_servicios_cita'); el vigente se publica en GET /estudio.
+const maxServiciosCita = 2;
+const ids = {type:'array',items:integer(),minItems:1,maxItems:maxServiciosCita,uniqueItems:true};
 const role = str({enum:['administracion','recepcion','estilista','cliente']});
 const status = str({enum:['confirmada','completada','cancelada','no_asistio']});
 const origenCita = str({enum:['web','recepcion','whatsapp','otro']});
@@ -43,7 +45,7 @@ const schemas = {
  EstilistaPublica:obj({id:integer(),nombre_completo:name,imagen_url:nullable(str({format:'uri-reference'})),ids_servicios:arr(integer())}),
  Disponibilidad:obj({id_empleado:integer(),nombre_completo:name,duracion_minutos:integer(),intervalos:arr(obj({hora_inicio:hora,hora_fin:hora,fecha_inicio:date,fecha_fin:date}))}),
  ServicioReserva:obj({id_servicio:integer(),id_empleado:integer(),hora_inicio:hora},['id_servicio','id_empleado','hora_inicio']),
- Reserva:obj({fecha:day,origen:origenCita,servicios:{type:'array',items:ref('ServicioReserva'),minItems:1,maxItems:20},id_cliente:integer({description:'Solo Administración o Recepción. Obligatorio para reservas del personal; prohibido para clientes.'})},['fecha','servicios']),
+ Reserva:obj({fecha:day,origen:origenCita,servicios:{type:'array',items:ref('ServicioReserva'),minItems:1,maxItems:maxServiciosCita,description:'Máximo configurable (MAX_SERVICIOS_CITA); consultar max_servicios_cita en GET /estudio.'},id_cliente:integer({description:'Solo Administración o Recepción. Obligatorio para reservas del personal; prohibido para clientes.'})},['fecha','servicios']),
  ReprogramacionServicio:obj({id_servicio_cita:integer(),id_empleado:integer(),hora_inicio:hora},['id_servicio_cita']),
  Reprogramacion:obj({fecha:day,servicios:arr(ref('ReprogramacionServicio')),motivo:nullable(text)},['fecha']),
  NotaServicio:obj({descripcion_tratamiento:nullable(str({maxLength:5000})),observaciones:nullable(str({maxLength:5000})),fecha_creacion:date,fecha_actualizacion:date}),
@@ -87,7 +89,7 @@ const schemas = {
  EntregaInsumo:obj({id:integer(),id_empleado:integer(),id_usuario_creador:integer(),observacion:nullable(name),fecha_creacion:date,empleado:obj({id:integer(),nombre_completo:name}),asignaciones:arr(ref('Asignacion'))}),
  DevolucionSolicitud:obj({cantidad:nullable(integer()),motivo:nullable(text)}),
  Nivel:obj({id:integer(),nombre:shortName,puntos_minimos:integer({minimum:0}),porcentaje_descuento:money,activo:bool}),
- EstudioPublico:obj({monto_por_punto:money,horarios:arr(ref('HorarioEstudio')),niveles:arr(ref('Nivel'))}),
+ EstudioPublico:obj({monto_por_punto:money,max_servicios_cita:integer({description:'Máximo de servicios por cita nueva, para clientes y personal.'}),horarios:arr(ref('HorarioEstudio')),niveles:arr(ref('Nivel'))}),
  NivelSolicitud:obj({nombre:shortName,puntos_minimos:integer({minimum:1}),porcentaje_descuento:amount,activo:bool},['nombre','puntos_minimos','porcentaje_descuento']),
  NivelActualizacion:obj({nombre:shortName,puntos_minimos:integer({minimum:0}),porcentaje_descuento:amount,activo:bool}),
  MotivoDescuento:obj({id:integer(),nombre:name,activo:bool}),

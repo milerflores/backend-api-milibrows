@@ -45,6 +45,21 @@ class AgendaController extends Controller
         return ['datos' => $empleados];
     }
 
+    /** Límite de servicios por cita nueva; reprogramar y completar no lo aplican para respetar citas previas. */
+    public static function maxServicios(): int
+    {
+        return (int) config('milibrows.max_servicios_cita');
+    }
+
+    private static function mensajeMaxServicios(string $campo): array
+    {
+        $max = self::maxServicios();
+
+        return [$campo.'.max' => $max === 1
+            ? 'Una cita puede incluir como máximo 1 servicio.'
+            : "Una cita puede incluir como máximo {$max} servicios."];
+    }
+
     private function esAdminHabilitado(Request $r): bool
     {
         $u = $r->user('sanctum');
@@ -91,10 +106,10 @@ class AgendaController extends Controller
     {
         $d = $r->validate([
             'fecha' => 'required|date_format:Y-m-d|after_or_equal:today',
-            'ids_servicios' => 'required|array|min:1|max:20',
+            'ids_servicios' => 'required|array|min:1|max:'.self::maxServicios(),
             'ids_servicios.*' => 'required|integer|distinct|exists:servicios,id',
             'id_empleado' => 'nullable|integer|exists:empleados,id',
-        ]);
+        ], self::mensajeMaxServicios('ids_servicios'));
         $duracion = $disponibilidad->servicios($d['ids_servicios'])->sum('duracion_minutos');
 
         return ['datos' => $disponibilidad->consultar($d['ids_servicios'], CarbonImmutable::parse($d['fecha']), $duracion, $d['id_empleado'] ?? null)];
@@ -133,11 +148,11 @@ class AgendaController extends Controller
             'fecha' => 'required|date_format:Y-m-d|after_or_equal:today',
             'id_cliente' => 'sometimes|integer|exists:clientes,id',
             'origen' => 'sometimes|in:web,recepcion,whatsapp,otro',
-            'servicios' => 'required|array|min:1|max:20',
+            'servicios' => 'required|array|min:1|max:'.self::maxServicios(),
             'servicios.*.id_servicio' => 'required|integer|exists:servicios,id',
             'servicios.*.id_empleado' => 'required|integer|exists:empleados,id',
             'servicios.*.hora_inicio' => 'required|date_format:H:i',
-        ]);
+        ], self::mensajeMaxServicios('servicios'));
         if ($r->user()->es('cliente')) {
             abort_unless($r->user()->hasVerifiedEmail(), 403, 'Verifica tu correo para poder reservar. Revisa tu bandeja de entrada o solicita un nuevo enlace.');
             abort_if($r->has('id_cliente'), 403, 'La identidad se obtiene de la cuenta.');
