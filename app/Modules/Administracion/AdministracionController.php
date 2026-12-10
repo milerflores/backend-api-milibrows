@@ -16,6 +16,7 @@ use App\Models\NivelFidelizacion;
 use App\Models\Servicio;
 use App\Models\ServicioCita;
 use App\Modules\Agenda\AgendaController;
+use App\Modules\Agenda\AgendaService;
 use App\Modules\Personal\Horarios;
 use App\Support\Api;
 use Carbon\CarbonImmutable;
@@ -218,6 +219,7 @@ class AdministracionController extends Controller
         return ['datos' => [
             'monto_por_punto' => $cfg->monto_por_punto,
             'max_servicios_cita' => AgendaController::maxServicios(),
+            'horas_minimas_cambio_cita' => AgendaService::horasMinimasCambio(),
             'horarios' => HorarioEstudio::orderBy('dia_semana')->orderBy('hora_inicio')->get(),
             'niveles' => NivelFidelizacion::where('activo', true)
                 ->orderBy('puntos_minimos')

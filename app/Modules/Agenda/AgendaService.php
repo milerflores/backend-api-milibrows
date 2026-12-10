@@ -37,6 +37,12 @@ class AgendaService
         private FidelizacionService $fidelizacion,
     ) {}
 
+    /** Horas mínimas antes del inicio en que un cliente puede cancelar o reprogramar (0 = sin límite). */
+    public static function horasMinimasCambio(): int
+    {
+        return (int) config('milibrows.horas_minimas_cambio_cita');
+    }
+
     public function reservar(User $u, array $d): Cita
     {
         return DB::transaction(function () use ($u, $d) {
@@ -130,6 +136,15 @@ class AgendaService
             $inicioActual = $c->fechaHoraInicio();
             if ($u->es('cliente')) {
                 abort_unless($inicioActual && $inicioActual->isFuture(), 409, 'Solo puede modificar citas futuras.');
+                // El personal puede cambiar la cita en cualquier momento; el cliente, solo hasta el plazo configurado.
+                $horas = self::horasMinimasCambio();
+                if (in_array($accion, ['reprogramar', 'cancelar'], true) && $horas > 0) {
+                    abort_if(
+                        $inicioActual->lt(now()->addHours($horas)),
+                        409,
+                        'Solo puedes cancelar o reprogramar hasta '.$horas.($horas === 1 ? ' hora' : ' horas').' antes de tu cita. Comunícate con el estudio para cualquier cambio.'
+                    );
+                }
             }
 
             $motivoHistorial = isset($d['motivo']) && trim((string) $d['motivo']) !== ''

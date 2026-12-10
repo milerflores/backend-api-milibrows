@@ -78,6 +78,33 @@ class AgendaTest extends TestCase
         $this->postJson('/api/v1/citas/'.$previa.'/reprogramar', ['fecha' => $datos['fecha']])->assertOk();
     }
 
+    public function test_cliente_solo_cancela_o_reprograma_hasta_el_plazo_minimo_y_el_personal_siempre(): void
+    {
+        [$cliente, $estilista, $servicios, $datos] = $this->escenario();
+        config(['milibrows.horas_minimas_cambio_cita' => 4]);
+        $this->getJson('/api/v1/estudio')->assertOk()->assertJsonPath('datos.horas_minimas_cambio_cita', 4);
+
+        $id = $this->actingAs($cliente)->postJson('/api/v1/citas', $datos)->assertCreated()->json('datos.id');
+        $inicio = Cita::find($id)->fechaHoraInicio();
+
+        // Con más de 4 horas de anticipación el cliente aún puede reprogramar.
+        $this->travelTo($inicio->subHours(5));
+        $this->postJson('/api/v1/citas/'.$id.'/reprogramar', ['fecha' => $datos['fecha']])->assertOk();
+
+        // Dentro de las 4 horas previas ya no puede cancelar ni reprogramar.
+        $this->travelTo($inicio->subHours(4)->addMinute());
+        $mensaje = 'Solo puedes cancelar o reprogramar hasta 4 horas antes de tu cita. Comunícate con el estudio para cualquier cambio.';
+        $this->postJson('/api/v1/citas/'.$id.'/cancelar')->assertConflict()->assertJsonPath('mensaje', $mensaje);
+        $this->postJson('/api/v1/citas/'.$id.'/reprogramar', ['fecha' => $datos['fecha']])
+            ->assertConflict()->assertJsonPath('mensaje', $mensaje);
+        $this->assertSame('confirmada', Cita::find($id)->estado);
+
+        // Recepción no tiene el límite.
+        $this->actingAs($this->usuario('recepcion'))
+            ->postJson('/api/v1/citas/'.$id.'/cancelar', ['motivo' => 'La clienta llamó al estudio'])
+            ->assertOk()->assertJsonPath('datos.estado', 'cancelada');
+    }
+
     public function test_cierres_estudio_y_ausencias_bloquean_disponibilidad_y_reservas(): void
     {
         [$cliente, $estilista, $servicios, $datos] = $this->escenario();

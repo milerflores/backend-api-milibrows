@@ -2284,7 +2284,7 @@ paths:
   "/citas/{id}/reprogramar":
     post:
       operationId: "post__citas_id_reprogramar"
-      summary: "Reprogramar cita confirmada"
+      summary: "Reprogramar cita confirmada. Un cliente solo puede hacerlo hasta horas_minimas_cambio_cita antes del inicio (409 si no)"
       tags:
         - "citas"
       description: "Cliente propietario; Administración con MFA o Recepción."
@@ -2371,7 +2371,7 @@ paths:
   "/citas/{id}/cancelar":
     post:
       operationId: "post__citas_id_cancelar"
-      summary: "Cancelar cita confirmada"
+      summary: "Cancelar cita confirmada. Un cliente solo puede hacerlo hasta horas_minimas_cambio_cita antes del inicio (409 si no)"
       tags:
         - "citas"
       description: "Cliente: citas propias. Estilista: citas con servicios asignados. Administración y Recepción: agenda general."
@@ -11162,6 +11162,10 @@ schemas:
         type: "integer"
         minimum: 1
         description: "Máximo de servicios por cita nueva, para clientes y personal."
+      horas_minimas_cambio_cita:
+        type: "integer"
+        minimum: 1
+        description: "Horas antes del inicio hasta las que un cliente puede cancelar o reprogramar su cita (0 = sin límite). El personal no tiene este límite."
       horarios:
         type: "array"
         items:

@@ -89,7 +89,7 @@ const schemas = {
  EntregaInsumo:obj({id:integer(),id_empleado:integer(),id_usuario_creador:integer(),observacion:nullable(name),fecha_creacion:date,empleado:obj({id:integer(),nombre_completo:name}),asignaciones:arr(ref('Asignacion'))}),
  DevolucionSolicitud:obj({cantidad:nullable(integer()),motivo:nullable(text)}),
  Nivel:obj({id:integer(),nombre:shortName,puntos_minimos:integer({minimum:0}),porcentaje_descuento:money,activo:bool}),
- EstudioPublico:obj({monto_por_punto:money,max_servicios_cita:integer({description:'Máximo de servicios por cita nueva, para clientes y personal.'}),horarios:arr(ref('HorarioEstudio')),niveles:arr(ref('Nivel'))}),
+ EstudioPublico:obj({monto_por_punto:money,max_servicios_cita:integer({description:'Máximo de servicios por cita nueva, para clientes y personal.'}),horas_minimas_cambio_cita:integer({description:'Horas antes del inicio hasta las que un cliente puede cancelar o reprogramar su cita (0 = sin límite). El personal no tiene este límite.'}),horarios:arr(ref('HorarioEstudio')),niveles:arr(ref('Nivel'))}),
  NivelSolicitud:obj({nombre:shortName,puntos_minimos:integer({minimum:1}),porcentaje_descuento:amount,activo:bool},['nombre','puntos_minimos','porcentaje_descuento']),
  NivelActualizacion:obj({nombre:shortName,puntos_minimos:integer({minimum:0}),porcentaje_descuento:amount,activo:bool}),
  MotivoDescuento:obj({id:integer(),nombre:name,activo:bool}),
@@ -174,8 +174,8 @@ op('post','/citas','Crear una cita confirmada (soporta múltiples especialistas)
 op('get','/citas','Consultar agenda según rol y registro',{access:'compartido',session:false,list:true,result:ref('Cita'),query:citasQuery});
 op('get','/citas/{id}','Consultar cita, servicios, notas, descuentos y cobros',{access:'compartido',session:false,result:ref('Cita')});
 op('get','/citas/{id}/disponibilidad','Consultar disponibilidad de reprogramación',{access:'Cliente propietario; Administración con MFA o Recepción.',session:false,result:arr(ref('Disponibilidad')),query:[['fecha',day],['id_empleado',integer()],['id_servicio_cita',integer()]]});
-op('post','/citas/{id}/reprogramar','Reprogramar cita confirmada',{access:'Cliente propietario; Administración con MFA o Recepción.',session:false,request:ref('Reprogramacion'),result:ref('Cita')});
-op('post','/citas/{id}/cancelar','Cancelar cita confirmada',{access:'compartido',session:false,request:obj({motivo:nullable(text)}),result:ref('Cita')});
+op('post','/citas/{id}/reprogramar','Reprogramar cita confirmada. Un cliente solo puede hacerlo hasta horas_minimas_cambio_cita antes del inicio (409 si no)',{access:'Cliente propietario; Administración con MFA o Recepción.',session:false,request:ref('Reprogramacion'),result:ref('Cita')});
+op('post','/citas/{id}/cancelar','Cancelar cita confirmada. Un cliente solo puede hacerlo hasta horas_minimas_cambio_cita antes del inicio (409 si no)',{access:'compartido',session:false,request:obj({motivo:nullable(text)}),result:ref('Cita')});
 op('post','/citas/{id}/completar','Registrar resultado y notas por servicio y completar cita',{access:'Administración con MFA, Recepción o Estilista asignada; sesión web.',request:obj({servicios:arr(ref('ResultadoServicio'))},['servicios']),result:ref('Cita')});
 op('post','/citas/{id}/marcar-inasistencia','Marcar inasistencia desde la hora de inicio',{access:'Administración con MFA, Recepción o Estilista asignada; sesión web.',result:ref('Cita')});
 op('patch','/citas/{id}/servicios/{idServicioCita}','Iniciar, terminar o reiniciar un servicio individual (solo estilista asignada; autocompleta la cita al finalizar el último servicio)',{access:'Estilista asignada al servicio; sesión web.',request:obj({estado_servicio:str({enum:['pendiente','en_proceso','realizado','cancelado','no_realizado']}),motivo_estado_servicio:nullable(text)},['estado_servicio']),result:ref('Cita')});
